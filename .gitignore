@@ -1,0 +1,26 @@
+# Build results
+bin/
+obj/
+dist/
+
+# Visual Studio
+.vs/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+# Rider / VS Code
+.idea/
+.vscode/
+
+# Session uploads / screenshots
+.codepilot-uploads/
+
+# NuGet
+packages/
+*.nupkg
+
+# Misc
+TestResults/
+*.log

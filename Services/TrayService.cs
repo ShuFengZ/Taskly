@@ -1,0 +1,150 @@
+using System;
+using System.Drawing.Drawing2D;
+using System.Runtime.InteropServices;
+using System.Windows;
+using System.Windows.Interop;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using Drawing = System.Drawing;
+using WinForms = System.Windows.Forms;
+using Taskly.Models;
+
+namespace Taskly.Services
+{
+    /// <summary>系统托盘：NotifyIcon + 右键菜单 + 气泡通知。图标运行时用 GDI+ 绘制，不引入二进制资产。</summary>
+    public sealed class TrayService : IDisposable
+    {
+        private readonly Action _showMainWindow;
+        private readonly Action _exitRequested;
+        private WinForms.NotifyIcon? _notifyIcon;
+        private Drawing.Icon? _icon;
+        private IntPtr _hIcon;
+
+        public TrayService(Action showMainWindow, Action exitRequested)
+        {
+            _showMainWindow = showMainWindow;
+            _exitRequested = exitRequested;
+        }
+
+        public void Initialize()
+        {
+            _icon = CreateAppIcon(out _hIcon);
+
+            var menu = new WinForms.ContextMenuStrip();
+            menu.Items.Add("打开 Taskly", null, (s, e) => _showMainWindow());
+            menu.Items.Add("退出", null, (s, e) => _exitRequested());
+            menu.Renderer = new WinForms.ToolStripProfessionalRenderer(new ThemeMenuColors());
+            menu.Opening += (s, e) =>
+            {
+                menu.ForeColor = ThemeService.Current == AppTheme.Dark
+                    ? Drawing.Color.FromArgb(232, 232, 234)
+                    : Drawing.Color.FromArgb(31, 35, 40);
+            };
+
+            _notifyIcon = new WinForms.NotifyIcon
+            {
+                Icon = _icon,
+                Text = "Taskly - 个人待办",
+                ContextMenuStrip = menu,
+                Visible = true
+            };
+            _notifyIcon.DoubleClick += (s, e) => _showMainWindow();
+            _notifyIcon.BalloonTipClicked += (s, e) => _showMainWindow();
+        }
+
+        public ImageSource CreateWindowIcon()
+            => Imaging.CreateBitmapSourceFromHIcon(_icon!.Handle, Int32Rect.Empty, BitmapSizeOptions.FromEmptyOptions());
+
+        public void ShowBalloon(string title, string text)
+        {
+            if (_notifyIcon == null) return;
+            _notifyIcon.BalloonTipTitle = title;
+            _notifyIcon.BalloonTipText = text;
+            _notifyIcon.BalloonTipIcon = WinForms.ToolTipIcon.Info;
+            _notifyIcon.ShowBalloonTip(5000);
+        }
+
+        public void Dispose()
+        {
+            if (_notifyIcon != null)
+            {
+                _notifyIcon.Visible = false; // 先隐藏，防止托盘残留幽灵图标
+                _notifyIcon.Dispose();
+                _notifyIcon = null;
+            }
+            _icon?.Dispose();
+            _icon = null;
+            if (_hIcon != IntPtr.Zero)
+            {
+                DestroyIcon(_hIcon);
+                _hIcon = IntPtr.Zero;
+            }
+        }
+
+        private static Drawing.Icon CreateAppIcon(out IntPtr hIcon)
+        {
+            using (var bitmap = new Drawing.Bitmap(32, 32))
+            {
+                using (var graphics = Drawing.Graphics.FromImage(bitmap))
+                {
+                    graphics.SmoothingMode = SmoothingMode.AntiAlias;
+                    graphics.Clear(Drawing.Color.Transparent);
+                    using (var background = new Drawing.SolidBrush(Drawing.Color.FromArgb(45, 125, 250)))
+                    using (var shape = RoundedRect(new Drawing.Rectangle(1, 1, 30, 30), 7))
+                        graphics.FillPath(background, shape);
+                    using (var pen = new Drawing.Pen(Drawing.Color.White, 3.5f))
+                    {
+                        pen.StartCap = LineCap.Round;
+                        pen.EndCap = LineCap.Round;
+                        pen.LineJoin = LineJoin.Round;
+                        graphics.DrawLines(pen, new[]
+                        {
+                            new Drawing.PointF(9, 16.5f),
+                            new Drawing.PointF(14, 21.5f),
+                            new Drawing.PointF(23, 11)
+                        });
+                    }
+                }
+                // GetHicon 的句柄不归 Icon 管理，退出时必须 DestroyIcon
+                hIcon = bitmap.GetHicon();
+                return Drawing.Icon.FromHandle(hIcon);
+            }
+        }
+
+        private static GraphicsPath RoundedRect(Drawing.Rectangle bounds, int radius)
+        {
+            var diameter = radius * 2;
+            var path = new GraphicsPath();
+            path.AddArc(bounds.X, bounds.Y, diameter, diameter, 180, 90);
+            path.AddArc(bounds.Right - diameter, bounds.Y, diameter, diameter, 270, 90);
+            path.AddArc(bounds.Right - diameter, bounds.Bottom - diameter, diameter, diameter, 0, 90);
+            path.AddArc(bounds.X, bounds.Bottom - diameter, diameter, diameter, 90, 90);
+            path.CloseFigure();
+            return path;
+        }
+
+        [DllImport("user32.dll")]
+        private static extern bool DestroyIcon(IntPtr hIcon);
+
+        /// <summary>托盘右键菜单配色跟随当前主题。</summary>
+        private sealed class ThemeMenuColors : WinForms.ProfessionalColorTable
+        {
+            private static Drawing.Color C(byte r, byte g, byte b) => Drawing.Color.FromArgb(r, g, b);
+            private bool Dark => ThemeService.Current == AppTheme.Dark;
+
+            public override Drawing.Color ToolStripDropDownBackground => Dark ? C(43, 45, 51) : C(255, 255, 255);
+            public override Drawing.Color ImageMarginGradientBegin => ToolStripDropDownBackground;
+            public override Drawing.Color ImageMarginGradientMiddle => ToolStripDropDownBackground;
+            public override Drawing.Color ImageMarginGradientEnd => ToolStripDropDownBackground;
+            public override Drawing.Color MenuBorder => Dark ? C(60, 62, 69) : C(216, 220, 226);
+            public override Drawing.Color MenuItemBorder => Dark ? C(76, 141, 255) : C(45, 125, 250);
+            public override Drawing.Color MenuItemSelected => Dark ? C(52, 54, 60) : C(238, 242, 247);
+            public override Drawing.Color MenuItemSelectedGradientBegin => MenuItemSelected;
+            public override Drawing.Color MenuItemSelectedGradientEnd => MenuItemSelected;
+            public override Drawing.Color MenuItemPressedGradientBegin => MenuItemSelected;
+            public override Drawing.Color MenuItemPressedGradientEnd => MenuItemSelected;
+            public override Drawing.Color SeparatorDark => Dark ? C(60, 62, 69) : C(232, 234, 238);
+            public override Drawing.Color SeparatorLight => SeparatorDark;
+        }
+    }
+}

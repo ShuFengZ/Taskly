@@ -1,0 +1,235 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Windows;
+using System.Windows.Controls;
+using Taskly.Models;
+
+namespace Taskly.Views
+{
+    /// <summary>任务编辑对话框：克隆-回填模式，点保存才产出 Result，取消不改原数据。</summary>
+    public partial class TaskEditDialog : Window
+    {
+        private readonly TodoItem _task;
+
+        public TodoItem? Result { get; private set; }
+
+        public TaskEditDialog(TodoItem task, IReadOnlyList<Category> categories, bool isNew)
+        {
+            InitializeComponent();
+            _task = task;
+            Title = isNew ? "新建任务" : "编辑任务";
+
+            TitleBox.Text = task.Title;
+            NotesBox.Text = task.Notes ?? string.Empty;
+
+            PriorityBox.ItemsSource = new[] { "高", "中", "低" };
+            PriorityBox.SelectedIndex = (int)task.Priority;
+
+            // 可挂分类 = 无子分类者 + 叶子；有子分类的一级插入不可选分组标题行；按一级配色防误选
+            var palette = new[]
+            {
+                Frozen("#2D7DFA"), Frozen("#8B5CF6"), Frozen("#14B8A6"),
+                Frozen("#EC4899"), Frozen("#6366F1"), Frozen("#06B6D4")
+            };
+            var options = new List<CategoryOption>
+            {
+                new CategoryOption { Id = null, Name = "未分类", GroupBrush = Frozen("#9AA0A6") }
+            };
+            var tops = categories.Where(c => c.ParentId == null).OrderBy(c => c.SortOrder).ToList();
+            for (var i = 0; i < tops.Count; i++)
+            {
+                var top = tops[i];
+                var brush = palette[i % palette.Length];
+                var children = categories.Where(c => c.ParentId == top.Id).OrderBy(c => c.SortOrder).ToList();
+                if (children.Count == 0)
+                {
+                    options.Add(new CategoryOption { Id = top.Id, Name = top.Name, GroupBrush = brush });
+                }
+                else
+                {
+                    options.Add(new CategoryOption { Name = top.Name, IsHeader = true, GroupBrush = brush });
+                    foreach (var child in children)
+                        options.Add(new CategoryOption
+                        {
+                            Id = child.Id,
+                            Name = $"{top.Name} · {child.Name}",
+                            IsChild = true,
+                            GroupBrush = brush
+                        });
+                }
+            }
+            // 历史任务挂在已变成分组的分类上时保留该选项，避免编辑时静默改分类
+            if (task.CategoryId.HasValue && !options.Any(o => o.Id == task.CategoryId))
+            {
+                var current = categories.FirstOrDefault(c => c.Id == task.CategoryId);
+                if (current != null)
+                {
+                    var parent = current.ParentId == null ? null : categories.FirstOrDefault(c => c.Id == current.ParentId);
+                    var idx = parent == null ? -1 : tops.IndexOf(parent);
+                    options.Add(new CategoryOption
+                    {
+                        Id = current.Id,
+                        Name = parent == null ? current.Name : $"{parent.Name} · {current.Name}",
+                        GroupBrush = idx >= 0 ? palette[idx % palette.Length] : Frozen("#9AA0A6")
+                    });
+                }
+            }
+            CategoryBox.ItemsSource = options;
+            CategoryBox.SelectedItem = options.FirstOrDefault(o => o.Id == task.CategoryId && !o.IsHeader) ?? options[0];
+
+            if (task.DueDate.HasValue)
+            {
+                DueDatePicker.SelectedDate = task.DueDate.Value.Date;
+                // 23:59 视为"当天截止"，不显示时间
+                if (!(task.DueDate.Value.Hour == 23 && task.DueDate.Value.Minute == 59))
+                    DueTimeBox.Text = task.DueDate.Value.ToString("HH:mm", CultureInfo.InvariantCulture);
+            }
+            if (task.StartDate.HasValue)
+            {
+                StartDatePicker.SelectedDate = task.StartDate.Value.Date;
+                // 00:00 视为"当天开始"，不显示时间
+                if (!(task.StartDate.Value.Hour == 0 && task.StartDate.Value.Minute == 0))
+                    StartTimeBox.Text = task.StartDate.Value.ToString("HH:mm", CultureInfo.InvariantCulture);
+            }
+
+            TitleBox.Focus();
+            Loaded += (s, e) =>
+            {
+                Services.ThemeService.ApplyTitleBar(this);
+                StyleCalendar();
+            };
+
+            // Popup 内的控件拿不到模板里的 DynamicResource 样式，code-behind 按主题直接赋值最可靠
+            if (Services.ThemeService.Current == AppTheme.Dark)
+            {
+                PriorityBox.ItemContainerStyle = (Style)FindResource("ComboBoxItemDarkStyle");
+                CategoryBox.ItemContainerStyle = (Style)FindResource("ComboBoxItemDarkStyle");
+            }
+            DueDatePicker.CalendarOpened += (s, e) => Dispatcher.BeginInvoke(new Action(() => StylePopupCalendar(DueDatePicker)));
+            StartDatePicker.CalendarOpened += (s, e) => Dispatcher.BeginInvoke(new Action(() => StylePopupCalendar(StartDatePicker)));
+        }
+
+        /// <summary>Popup 的子内容在独立视觉树（单独 HWND）中，视觉树遍历和 DynamicResource 都跨不过去，
+        /// 只能通过 PART_Popup.Child 拿到 Calendar 实例直接赋样式。</summary>
+        private void StylePopupCalendar(DatePicker picker)
+        {
+            var popup = picker.Template.FindName("PART_Popup", picker)
+                as System.Windows.Controls.Primitives.Popup;
+            var calendar = popup?.Child as System.Windows.Controls.Calendar;
+            if (calendar == null) return;
+            ApplyCalendarStyles(calendar);
+        }
+
+        /// <summary>深色用自定义模板；浅色交还系统默认样式。</summary>
+        private void ApplyCalendarStyles(System.Windows.Controls.Calendar calendar)
+        {
+            if (Services.ThemeService.Current == AppTheme.Dark)
+            {
+                calendar.Style = (Style)FindResource("CalendarDarkStyle");
+                calendar.CalendarItemStyle = (Style)FindResource("CalendarItemDarkStyle");
+                calendar.CalendarDayButtonStyle = (Style)FindResource("CalendarDayButtonDarkStyle");
+            }
+            else
+            {
+                calendar.Style = null;
+                calendar.CalendarItemStyle = null;
+                calendar.CalendarDayButtonStyle = null;
+            }
+        }
+
+        private void StyleCalendar()
+        {
+            foreach (var picker in new[] { DueDatePicker, StartDatePicker })
+            {
+                picker.ApplyTemplate();
+                var calendar = picker.Template.FindName("PART_Calendar", picker)
+                    as System.Windows.Controls.Calendar;
+                if (calendar != null) ApplyCalendarStyles(calendar);
+            }
+        }
+
+        private void OnClearStartClick(object sender, RoutedEventArgs e)
+        {
+            StartDatePicker.SelectedDate = null;
+            StartTimeBox.Text = string.Empty;
+        }
+
+        private void OnClearDueClick(object sender, RoutedEventArgs e)
+        {
+            DueDatePicker.SelectedDate = null;
+            DueTimeBox.Text = string.Empty;
+        }
+
+        private void OnSaveClick(object sender, RoutedEventArgs e)
+        {
+            var title = TitleBox.Text.Trim();
+            if (title.Length == 0)
+            {
+                ShowError("请输入任务标题");
+                return;
+            }
+
+            DateTime? due = null;
+            if (DueDatePicker.SelectedDate.HasValue)
+            {
+                var time = new TimeSpan(23, 59, 0);
+                var timeText = DueTimeBox.Text.Trim();
+                if (timeText.Length > 0 && !Services.TimeInput.TryParse(timeText, out time))
+                {
+                    ShowError("时间无法识别，支持 09:30、9:30、9点30、0930 等写法");
+                    return;
+                }
+                due = DueDatePicker.SelectedDate.Value.Date + time;
+            }
+
+            DateTime? start = null;
+            if (StartDatePicker.SelectedDate.HasValue)
+            {
+                var startTime = TimeSpan.Zero; // 留空 = 00:00 当天开始
+                var startText = StartTimeBox.Text.Trim();
+                if (startText.Length > 0 && !Services.TimeInput.TryParse(startText, out startTime))
+                {
+                    ShowError("开始时间无法识别，支持 09:30、9:30、9点30、0930 等写法");
+                    return;
+                }
+                start = StartDatePicker.SelectedDate.Value.Date + startTime;
+                if (!due.HasValue)
+                {
+                    ShowError("填了开始时间就需要填截止日期（结束时间）");
+                    return;
+                }
+                if (start > due)
+                {
+                    ShowError("开始时间不能晚于截止时间");
+                    return;
+                }
+            }
+
+            _task.Title = title;
+            _task.Notes = string.IsNullOrWhiteSpace(NotesBox.Text) ? null : NotesBox.Text.Trim();
+            _task.Priority = (TodoPriority)PriorityBox.SelectedIndex;
+            _task.CategoryId = (CategoryBox.SelectedItem as CategoryOption)?.Id;
+            _task.DueDate = due;
+            _task.StartDate = start;
+
+            Result = _task;
+            DialogResult = true;
+        }
+
+        private void ShowError(string message)
+        {
+            ErrorText.Text = message;
+            ErrorText.Visibility = Visibility.Visible;
+        }
+
+        private static System.Windows.Media.Brush Frozen(string hex)
+        {
+            var brush = new System.Windows.Media.SolidColorBrush(
+                (System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(hex));
+            brush.Freeze();
+            return brush;
+        }
+    }
+}

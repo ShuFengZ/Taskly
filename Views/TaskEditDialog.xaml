@@ -1,0 +1,104 @@
+<Window x:Class="Taskly.Views.TaskEditDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="编辑任务" Width="480" SizeToContent="Height" ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
+        Background="{DynamicResource WindowBackgroundBrush}"
+        TextElement.Foreground="{DynamicResource PrimaryTextBrush}"
+        FontFamily="Microsoft YaHei UI, Segoe UI" FontSize="13">
+    <StackPanel Margin="20">
+        <TextBlock Text="标题" Margin="0,0,0,4"/>
+        <TextBox x:Name="TitleBox" Tag="任务标题（必填）"/>
+
+        <TextBlock Text="备注" Margin="0,12,0,4"/>
+        <TextBox x:Name="NotesBox" Tag="可选，写点细节…" Height="96" AcceptsReturn="True"
+                 TextWrapping="Wrap" VerticalContentAlignment="Top" VerticalScrollBarVisibility="Auto"/>
+
+        <Grid Margin="0,12,0,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="12"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <StackPanel Grid.Column="0">
+                <TextBlock Text="优先级" Margin="0,0,0,4"/>
+                <ComboBox x:Name="PriorityBox"/>
+            </StackPanel>
+            <StackPanel Grid.Column="2">
+                <TextBlock Text="分类" Margin="0,0,0,4"/>
+                <ComboBox x:Name="CategoryBox">
+                    <ComboBox.ItemContainerStyle>
+                        <Style TargetType="ComboBoxItem" BasedOn="{StaticResource ComboBoxItemDarkStyle}">
+                            <Setter Property="IsEnabled" Value="{Binding IsNotHeader}"/>
+                        </Style>
+                    </ComboBox.ItemContainerStyle>
+                    <ComboBox.ItemTemplate>
+                        <DataTemplate>
+                            <StackPanel Orientation="Horizontal">
+                                <StackPanel.Style>
+                                    <Style TargetType="StackPanel">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsChild}" Value="True">
+                                                <Setter Property="Margin" Value="14,0,0,0"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </StackPanel.Style>
+                                <Ellipse Width="8" Height="8" Margin="0,0,6,0" VerticalAlignment="Center"
+                                         Fill="{Binding GroupBrush}">
+                                    <Ellipse.Style>
+                                        <Style TargetType="Ellipse">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsHeader}" Value="True">
+                                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Ellipse.Style>
+                                </Ellipse>
+                                <TextBlock Text="{Binding Name}" VerticalAlignment="Center">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsHeader}" Value="True">
+                                                    <Setter Property="FontWeight" Value="SemiBold"/>
+                                                    <Setter Property="Foreground" Value="{Binding GroupBrush}"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                            </StackPanel>
+                        </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                </ComboBox>
+            </StackPanel>
+        </Grid>
+
+        <TextBlock Text="开始日期（可选，会议/培训等时段事件）" Margin="0,12,0,4"/>
+        <StackPanel Orientation="Horizontal">
+            <DatePicker x:Name="StartDatePicker" Width="160"/>
+            <TextBox x:Name="StartTimeBox" Width="100" Tag="HH:mm 可选" Margin="8,0,0,0"
+                     ToolTip="支持 09:00、9:00、9点、9点30、0930、全角冒号等写法"/>
+            <Button Content="清除" Click="OnClearStartClick" Margin="8,0,0,0"/>
+        </StackPanel>
+
+        <TextBlock Text="截止日期（结束时间）" Margin="0,12,0,4"/>
+        <StackPanel Orientation="Horizontal">
+            <DatePicker x:Name="DueDatePicker" Width="160"/>
+            <TextBox x:Name="DueTimeBox" Width="100" Tag="HH:mm 可选" Margin="8,0,0,0"
+                     ToolTip="支持 09:00、9:00、9点、9点30、0930、全角冒号等写法；留空=当天截止"/>
+            <Button Content="清除" Click="OnClearDueClick" Margin="8,0,0,0"/>
+        </StackPanel>
+
+        <TextBlock x:Name="ErrorText" Foreground="{DynamicResource DangerBrush}" TextWrapping="Wrap"
+                   Visibility="Collapsed" Margin="0,10,0,0"/>
+
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
+            <Button Content="取消" Width="80" IsCancel="True"/>
+            <Button Content="保存" Width="80" Margin="8,0,0,0" IsDefault="True"
+                    Style="{StaticResource AccentButtonStyle}" Click="OnSaveClick"/>
+        </StackPanel>
+    </StackPanel>
+</Window>
