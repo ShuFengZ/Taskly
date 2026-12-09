@@ -49,6 +49,10 @@ namespace Taskly.Services
                 Visible = true
             };
             _notifyIcon.DoubleClick += (s, e) => _showMainWindow();
+            _notifyIcon.MouseClick += (s, e) =>
+            {
+                if (e.Button == WinForms.MouseButtons.Left) _showMainWindow();
+            };
             _notifyIcon.BalloonTipClicked += (s, e) => _showMainWindow();
         }
 
