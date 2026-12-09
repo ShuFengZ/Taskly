@@ -15,5 +15,7 @@
     <SolidColorBrush x:Key="SelectedBrush" po:Freeze="True" Color="#E3EDFD"/>
     <SolidColorBrush x:Key="InputBackgroundBrush" po:Freeze="True" Color="#FFFFFF"/>
     <SolidColorBrush x:Key="DangerBrush" po:Freeze="True" Color="#D93025"/>
+    <!-- 分段控件（优先级）选中格：在 HoverBrush 轨道上浮起的浅色片 -->
+    <SolidColorBrush x:Key="SegmentSelectedBrush" po:Freeze="True" Color="#FFFFFF"/>
 
 </ResourceDictionary>

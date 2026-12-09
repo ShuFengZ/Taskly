@@ -5,6 +5,7 @@ using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using Taskly.Models;
+using Taskly.Services;
 
 namespace Taskly.Views
 {
@@ -27,21 +28,16 @@ namespace Taskly.Views
             PriorityBox.ItemsSource = new[] { "高", "中", "低" };
             PriorityBox.SelectedIndex = (int)task.Priority;
 
-            // 可挂分类 = 无子分类者 + 叶子；有子分类的一级插入不可选分组标题行；按一级配色防误选
-            var palette = new[]
-            {
-                Frozen("#2D7DFA"), Frozen("#8B5CF6"), Frozen("#14B8A6"),
-                Frozen("#EC4899"), Frozen("#6366F1"), Frozen("#06B6D4")
-            };
+            // 可挂分类 = 无子分类者 + 叶子；有子分类的一级插入不可选分组标题行；按一级配色防误选（与侧栏色点共用调色板）
             var options = new List<CategoryOption>
             {
-                new CategoryOption { Id = null, Name = "未分类", GroupBrush = Frozen("#9AA0A6") }
+                new CategoryOption { Id = null, Name = "未分类", GroupBrush = CategoryPalette.UncategorizedBrush }
             };
             var tops = categories.Where(c => c.ParentId == null).OrderBy(c => c.SortOrder).ToList();
             for (var i = 0; i < tops.Count; i++)
             {
                 var top = tops[i];
-                var brush = palette[i % palette.Length];
+                var brush = CategoryPalette.ForTopIndex(i);
                 var children = categories.Where(c => c.ParentId == top.Id).OrderBy(c => c.SortOrder).ToList();
                 if (children.Count == 0)
                 {
@@ -72,7 +68,7 @@ namespace Taskly.Views
                     {
                         Id = current.Id,
                         Name = parent == null ? current.Name : $"{parent.Name} · {current.Name}",
-                        GroupBrush = idx >= 0 ? palette[idx % palette.Length] : Frozen("#9AA0A6")
+                        GroupBrush = idx >= 0 ? CategoryPalette.ForTopIndex(idx) : CategoryPalette.UncategorizedBrush
                     });
                 }
             }
@@ -222,14 +218,6 @@ namespace Taskly.Views
         {
             ErrorText.Text = message;
             ErrorText.Visibility = Visibility.Visible;
-        }
-
-        private static System.Windows.Media.Brush Frozen(string hex)
-        {
-            var brush = new System.Windows.Media.SolidColorBrush(
-                (System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(hex));
-            brush.Freeze();
-            return brush;
         }
     }
 }

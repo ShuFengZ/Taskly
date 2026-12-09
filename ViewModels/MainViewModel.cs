@@ -478,17 +478,21 @@ namespace Taskly.ViewModels
             var previous = SelectedCategory;
             CategoryViews.Clear();
             CategoryViews.Add(new CategoryViewModel(null, "全部任务", isAll: true));
-            foreach (var parent in _data.Categories.Where(c => c.ParentId == null).OrderBy(c => c.SortOrder))
+            var tops = _data.Categories.Where(c => c.ParentId == null).OrderBy(c => c.SortOrder).ToList();
+            for (var i = 0; i < tops.Count; i++)
             {
+                var parent = tops[i];
+                var brush = CategoryPalette.ForTopIndex(i);
                 var children = _data.Categories.Where(c => c.ParentId == parent.Id).OrderBy(c => c.SortOrder).ToList();
                 var collapsed = _data.Settings.CollapsedCategoryIds.Contains(parent.Id);
                 CategoryViews.Add(new CategoryViewModel(parent.Id, parent.Name,
-                    isParent: children.Count > 0, isCollapsed: collapsed));
+                    isParent: children.Count > 0, isCollapsed: collapsed, groupBrush: brush));
                 if (!collapsed)
                     foreach (var child in children)
-                        CategoryViews.Add(new CategoryViewModel(child.Id, child.Name, isChild: true));
+                        CategoryViews.Add(new CategoryViewModel(child.Id, child.Name, isChild: true, groupBrush: brush));
             }
-            CategoryViews.Add(new CategoryViewModel(null, "未分类", isUncategorized: true));
+            CategoryViews.Add(new CategoryViewModel(null, "未分类", isUncategorized: true,
+                groupBrush: CategoryPalette.UncategorizedBrush));
 
             CategoryViewModel? target = null;
             if (previous == null || previous.IsAll) target = CategoryViews[0];

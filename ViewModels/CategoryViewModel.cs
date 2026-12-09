@@ -1,4 +1,5 @@
 using System;
+using System.Windows.Media;
 
 namespace Taskly.ViewModels
 {
@@ -15,6 +16,8 @@ namespace Taskly.ViewModels
         public bool IsParent { get; }
         public bool IsChild { get; }
         public bool IsCollapsed { get; }
+        /// <summary>所属一级分类的色点画刷（与编辑对话框下拉同色）；null = 不显示色点。</summary>
+        public Brush? GroupBrush { get; }
 
         public int Count
         {
@@ -23,7 +26,7 @@ namespace Taskly.ViewModels
         }
 
         public CategoryViewModel(Guid? id, string name, bool isAll = false, bool isUncategorized = false,
-            bool isParent = false, bool isChild = false, bool isCollapsed = false)
+            bool isParent = false, bool isChild = false, bool isCollapsed = false, Brush? groupBrush = null)
         {
             Id = id;
             Name = name;
@@ -32,6 +35,7 @@ namespace Taskly.ViewModels
             IsParent = isParent;
             IsChild = isChild;
             IsCollapsed = isCollapsed;
+            GroupBrush = groupBrush;
         }
     }
 }

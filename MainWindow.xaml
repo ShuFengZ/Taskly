@@ -59,7 +59,7 @@
         <!-- ============ 左侧栏 ============ -->
         <Border Grid.Column="0" Background="{DynamicResource SidebarBackgroundBrush}"
                 BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,0,1,0">
-            <Grid Margin="12">
+            <Grid Margin="12,10,12,12">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto"/>
                     <RowDefinition Height="Auto"/>
@@ -70,138 +70,171 @@
                     <RowDefinition Height="Auto"/>
                 </Grid.RowDefinitions>
 
-                <TextBlock Grid.Row="0" Text="Taskly" FontSize="22" FontWeight="Bold"
-                           Foreground="{DynamicResource AccentBrush}" Margin="4,4,4,14"/>
+                <TextBlock Grid.Row="0" Text="Taskly" FontSize="16" FontWeight="Bold"
+                           Foreground="{DynamicResource AccentBrush}" Margin="6,2,4,6"/>
 
-                <TextBlock Grid.Row="1" Text="{Binding StatusGroupLabel}" FontSize="12" Margin="4,0,4,4">
+                <!-- 状态：图标 + 名称 + 计数徽标 -->
+                <TextBlock Grid.Row="1" Text="{Binding StatusGroupLabel}" Margin="6,0,4,4">
                     <TextBlock.Style>
-                        <Style TargetType="TextBlock">
-                            <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}"/>
+                        <Style TargetType="TextBlock" BasedOn="{StaticResource SidebarGroupLabelStyle}">
                             <Style.Triggers>
                                 <DataTrigger Binding="{Binding IsStatusFiltered}" Value="True">
                                     <Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
-                                    <Setter Property="FontWeight" Value="SemiBold"/>
                                 </DataTrigger>
                                 <DataTrigger Binding="{Binding SelectedFilterIndex}" Value="3">
                                     <Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
-                                    <Setter Property="FontWeight" Value="SemiBold"/>
                                 </DataTrigger>
                             </Style.Triggers>
                         </Style>
                     </TextBlock.Style>
                 </TextBlock>
-                <ListBox Grid.Row="2" SelectedIndex="{Binding SelectedFilterIndex}">
+                <ListBox Grid.Row="2" SelectedIndex="{Binding SelectedFilterIndex}"
+                         ItemContainerStyle="{StaticResource SidebarItemStyle}">
                     <ListBoxItem>
                         <DockPanel>
-                            <TextBlock DockPanel.Dock="Right" Foreground="{DynamicResource SecondaryTextBrush}"
-                                       Text="{Binding DataContext.AllCount, RelativeSource={RelativeSource AncestorType=Window}}"/>
-                            <TextBlock Text="全部"/>
+                            <Border DockPanel.Dock="Right" Style="{StaticResource SidebarBadgeStyle}">
+                                <TextBlock Text="{Binding DataContext.AllCount, RelativeSource={RelativeSource AncestorType=Window}}"
+                                           Style="{StaticResource SidebarBadgeTextStyle}"/>
+                            </Border>
+                            <Path Style="{StaticResource SidebarIconStyle}" Margin="0,0,8,0"
+                                  Data="M 2.5,4 H 13.5 M 2.5,8 H 13.5 M 2.5,12 H 9.5"/>
+                            <TextBlock Text="全部" VerticalAlignment="Center"/>
                         </DockPanel>
                     </ListBoxItem>
                     <ListBoxItem>
                         <DockPanel>
-                            <TextBlock DockPanel.Dock="Right" Foreground="{DynamicResource SecondaryTextBrush}"
-                                       Text="{Binding DataContext.ActiveCount, RelativeSource={RelativeSource AncestorType=Window}}"/>
-                            <TextBlock Text="未完成"/>
+                            <Border DockPanel.Dock="Right" Style="{StaticResource SidebarBadgeStyle}">
+                                <TextBlock Text="{Binding DataContext.ActiveCount, RelativeSource={RelativeSource AncestorType=Window}}"
+                                           Style="{StaticResource SidebarBadgeTextStyle}"/>
+                            </Border>
+                            <Path Style="{StaticResource SidebarIconStyle}" Margin="0,0,8,0"
+                                  Data="M 2.5,8 A 5.5,5.5 0 0 1 13.5,8 A 5.5,5.5 0 0 1 2.5,8"/>
+                            <TextBlock Text="未完成" VerticalAlignment="Center"/>
                         </DockPanel>
                     </ListBoxItem>
                     <ListBoxItem>
                         <DockPanel>
-                            <TextBlock DockPanel.Dock="Right" Foreground="{DynamicResource SecondaryTextBrush}"
-                                       Text="{Binding DataContext.CompletedCount, RelativeSource={RelativeSource AncestorType=Window}}"/>
-                            <TextBlock Text="已完成"/>
+                            <Border DockPanel.Dock="Right" Style="{StaticResource SidebarBadgeStyle}">
+                                <TextBlock Text="{Binding DataContext.CompletedCount, RelativeSource={RelativeSource AncestorType=Window}}"
+                                           Style="{StaticResource SidebarBadgeTextStyle}"/>
+                            </Border>
+                            <Path Style="{StaticResource SidebarIconStyle}" Margin="0,0,8,0"
+                                  Data="M 2.5,8 A 5.5,5.5 0 0 1 13.5,8 A 5.5,5.5 0 0 1 2.5,8 M 5.5,8.2 L 7.2,9.9 L 10.6,6.3"/>
+                            <TextBlock Text="已完成" VerticalAlignment="Center"/>
                         </DockPanel>
                     </ListBoxItem>
                     <ListBoxItem>
                         <DockPanel>
-                            <TextBlock DockPanel.Dock="Right" Foreground="{DynamicResource SecondaryTextBrush}"
-                                       Text="{Binding DataContext.TrashCount, RelativeSource={RelativeSource AncestorType=Window}}"/>
-                            <TextBlock Text="回收站"/>
+                            <Border DockPanel.Dock="Right" Style="{StaticResource SidebarBadgeStyle}">
+                                <TextBlock Text="{Binding DataContext.TrashCount, RelativeSource={RelativeSource AncestorType=Window}}"
+                                           Style="{StaticResource SidebarBadgeTextStyle}"/>
+                            </Border>
+                            <Path Style="{StaticResource SidebarIconStyle}" Margin="0,0,8,0"
+                                  Data="M 3,4.5 H 13 M 6.2,4.5 V 3 H 9.8 V 4.5 M 4.3,4.5 L 5,13 H 11 L 11.7,4.5 M 6.7,7 V 10.6 M 9.3,7 V 10.6"/>
+                            <TextBlock Text="回收站" VerticalAlignment="Center"/>
                         </DockPanel>
                     </ListBoxItem>
                 </ListBox>
 
+                <!-- 优先级：分段控件 + 优先级色点（与列表/日历色条同色） -->
                 <StackPanel Grid.Row="3" Margin="4,10,4,0">
-                    <TextBlock Text="{Binding PriorityGroupLabel}" FontSize="12" Margin="0,0,0,4">
+                    <TextBlock Text="{Binding PriorityGroupLabel}" Margin="2,0,0,4">
                         <TextBlock.Style>
-                            <Style TargetType="TextBlock">
-                                <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}"/>
+                            <Style TargetType="TextBlock" BasedOn="{StaticResource SidebarGroupLabelStyle}">
                                 <Style.Triggers>
                                     <DataTrigger Binding="{Binding IsPriorityFiltered}" Value="True">
                                         <Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
-                                        <Setter Property="FontWeight" Value="SemiBold"/>
                                     </DataTrigger>
                                 </Style.Triggers>
                             </Style>
                         </TextBlock.Style>
                     </TextBlock>
-                    <UniformGrid Columns="4">
-                        <Button Content="全部" Command="{Binding SetPriorityFilterCommand}" CommandParameter="0">
-                            <Button.Style>
-                                <Style TargetType="Button" BasedOn="{StaticResource FilterChipStyle}">
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding PriorityFilter}" Value="0">
-                                            <Setter Property="Background" Value="{DynamicResource AccentBrush}"/>
-                                            <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}"/>
-                                            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
-                                        </DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </Button.Style>
-                        </Button>
-                        <Button Content="高" Command="{Binding SetPriorityFilterCommand}" CommandParameter="1">
-                            <Button.Style>
-                                <Style TargetType="Button" BasedOn="{StaticResource FilterChipStyle}">
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding PriorityFilter}" Value="1">
-                                            <Setter Property="Background" Value="{DynamicResource AccentBrush}"/>
-                                            <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}"/>
-                                            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
-                                        </DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </Button.Style>
-                        </Button>
-                        <Button Content="中" Command="{Binding SetPriorityFilterCommand}" CommandParameter="2">
-                            <Button.Style>
-                                <Style TargetType="Button" BasedOn="{StaticResource FilterChipStyle}">
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding PriorityFilter}" Value="2">
-                                            <Setter Property="Background" Value="{DynamicResource AccentBrush}"/>
-                                            <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}"/>
-                                            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
-                                        </DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </Button.Style>
-                        </Button>
-                        <Button Content="低" Command="{Binding SetPriorityFilterCommand}" CommandParameter="3">
-                            <Button.Style>
-                                <Style TargetType="Button" BasedOn="{StaticResource FilterChipStyle}">
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding PriorityFilter}" Value="3">
-                                            <Setter Property="Background" Value="{DynamicResource AccentBrush}"/>
-                                            <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}"/>
-                                            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
-                                        </DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </Button.Style>
-                        </Button>
-                    </UniformGrid>
+                    <Border Background="{DynamicResource HoverBrush}" CornerRadius="7" Padding="2">
+                        <UniformGrid Columns="4">
+                            <Button Command="{Binding SetPriorityFilterCommand}" CommandParameter="0">
+                                <Button.Style>
+                                    <Style TargetType="Button" BasedOn="{StaticResource SegmentButtonStyle}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding PriorityFilter}" Value="0">
+                                                <Setter Property="Background" Value="{DynamicResource SegmentSelectedBrush}"/>
+                                                <Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
+                                                <Setter Property="FontWeight" Value="SemiBold"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Button.Style>
+                                全部
+                            </Button>
+                            <Button Command="{Binding SetPriorityFilterCommand}" CommandParameter="1">
+                                <Button.Style>
+                                    <Style TargetType="Button" BasedOn="{StaticResource SegmentButtonStyle}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding PriorityFilter}" Value="1">
+                                                <Setter Property="Background" Value="{DynamicResource SegmentSelectedBrush}"/>
+                                                <Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
+                                                <Setter Property="FontWeight" Value="SemiBold"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Button.Style>
+                                <StackPanel Orientation="Horizontal">
+                                    <Ellipse Width="8" Height="8" Margin="0,0,4,0" Fill="{x:Static conv:PriorityToBrushConverter.HighBrush}"/>
+                                    <TextBlock Text="高"/>
+                                </StackPanel>
+                            </Button>
+                            <Button Command="{Binding SetPriorityFilterCommand}" CommandParameter="2">
+                                <Button.Style>
+                                    <Style TargetType="Button" BasedOn="{StaticResource SegmentButtonStyle}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding PriorityFilter}" Value="2">
+                                                <Setter Property="Background" Value="{DynamicResource SegmentSelectedBrush}"/>
+                                                <Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
+                                                <Setter Property="FontWeight" Value="SemiBold"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Button.Style>
+                                <StackPanel Orientation="Horizontal">
+                                    <Ellipse Width="8" Height="8" Margin="0,0,4,0" Fill="{x:Static conv:PriorityToBrushConverter.MediumBrush}"/>
+                                    <TextBlock Text="中"/>
+                                </StackPanel>
+                            </Button>
+                            <Button Command="{Binding SetPriorityFilterCommand}" CommandParameter="3">
+                                <Button.Style>
+                                    <Style TargetType="Button" BasedOn="{StaticResource SegmentButtonStyle}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding PriorityFilter}" Value="3">
+                                                <Setter Property="Background" Value="{DynamicResource SegmentSelectedBrush}"/>
+                                                <Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
+                                                <Setter Property="FontWeight" Value="SemiBold"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Button.Style>
+                                <StackPanel Orientation="Horizontal">
+                                    <Ellipse Width="8" Height="8" Margin="0,0,4,0" Fill="{x:Static conv:PriorityToBrushConverter.LowBrush}"/>
+                                    <TextBlock Text="低"/>
+                                </StackPanel>
+                            </Button>
+                        </UniformGrid>
+                    </Border>
                 </StackPanel>
 
-                <DockPanel Grid.Row="4" Margin="4,14,4,4">
-                    <Button DockPanel.Dock="Right" Content="＋" Padding="6,0" FontSize="14"
-                            Command="{Binding ManageCategoriesCommand}" ToolTip="管理分类"/>
-                    <TextBlock Text="{Binding CategoryGroupLabel}" VerticalAlignment="Center">
+                <!-- 分类：标题行右侧「＋」无边框图标按钮 -->
+                <DockPanel Grid.Row="4" Margin="4,12,0,2">
+                    <Button DockPanel.Dock="Right" Style="{StaticResource IconButtonStyle}"
+                            Command="{Binding ManageCategoriesCommand}" ToolTip="管理分类"
+                            AutomationProperties.Name="管理分类">
+                        <Path Style="{StaticResource SidebarIconBaseStyle}" Width="14" Height="14"
+                              Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                              Data="M 8,3.5 V 12.5 M 3.5,8 H 12.5"/>
+                    </Button>
+                    <TextBlock Text="{Binding CategoryGroupLabel}" VerticalAlignment="Center" Margin="2,0,0,0">
                         <TextBlock.Style>
-                            <Style TargetType="TextBlock">
-                                <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}"/>
+                            <Style TargetType="TextBlock" BasedOn="{StaticResource SidebarGroupLabelStyle}">
                                 <Style.Triggers>
                                     <DataTrigger Binding="{Binding IsCategoryFiltered}" Value="True">
                                         <Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
-                                        <Setter Property="FontWeight" Value="SemiBold"/>
                                     </DataTrigger>
                                 </Style.Triggers>
                             </Style>
@@ -211,43 +244,63 @@
 
                 <ListBox Grid.Row="5" ItemsSource="{Binding CategoryViews}" SelectedItem="{Binding SelectedCategory}">
                     <ListBox.ItemContainerStyle>
-                        <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
+                        <Style TargetType="ListBoxItem" BasedOn="{StaticResource SidebarItemStyle}">
                             <EventSetter Event="PreviewMouseLeftButtonDown" Handler="OnCategoryItemMouseDown"/>
                         </Style>
                     </ListBox.ItemContainerStyle>
                     <ListBox.ItemTemplate>
                         <DataTemplate>
-                            <DockPanel>
-                                <TextBlock DockPanel.Dock="Right" Text="{Binding Count}"
-                                           Foreground="{DynamicResource SecondaryTextBrush}"/>
-                                <Button DockPanel.Dock="Left" Width="16" Padding="0" Margin="0,0,2,0"
-                                        Background="Transparent" BorderThickness="0" Cursor="Hand"
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="16"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+
+                                <!-- 展开/收起箭头：仅父行显示，其余行留空位保证色点对齐 -->
+                                <Button Grid.Column="0" Style="{StaticResource IconButtonStyle}" Width="16" Height="16"
                                         Visibility="{Binding IsParent, Converter={StaticResource BoolToVis}}"
                                         Command="{Binding DataContext.ToggleCollapseCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                         CommandParameter="{Binding}"
                                         AutomationProperties.Name="展开或收起">
-                                    <TextBlock FontSize="10" Foreground="{DynamicResource SecondaryTextBrush}">
-                                        <TextBlock.Style>
-                                            <Style TargetType="TextBlock">
-                                                <Setter Property="Text" Value="▾"/>
+                                    <Path Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}">
+                                        <Path.Style>
+                                            <Style TargetType="Path" BasedOn="{StaticResource SidebarIconBaseStyle}">
+                                                <Setter Property="Data" Value="M 4.5,6.5 L 8,10 L 11.5,6.5"/>
                                                 <Style.Triggers>
                                                     <DataTrigger Binding="{Binding IsCollapsed}" Value="True">
-                                                        <Setter Property="Text" Value="▸"/>
+                                                        <Setter Property="Data" Value="M 6.5,4.5 L 10,8 L 6.5,11.5"/>
                                                     </DataTrigger>
                                                 </Style.Triggers>
                                             </Style>
-                                        </TextBlock.Style>
-                                    </TextBlock>
+                                        </Path.Style>
+                                    </Path>
                                 </Button>
-                                <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis">
+
+                                <!-- 一级分类色点（与编辑对话框下拉同色）；子类相对父行再缩进。
+                                     Margin 必须写在样式里：本地值会压过 IsChild 触发器 -->
+                                <Ellipse Grid.Column="1" Width="8" Height="8" Fill="{Binding GroupBrush}">
+                                    <Ellipse.Style>
+                                        <Style TargetType="Ellipse">
+                                            <Setter Property="Margin" Value="0,0,8,0"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding GroupBrush}" Value="{x:Null}">
+                                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding IsChild}" Value="True">
+                                                    <Setter Property="Margin" Value="12,0,8,0"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Ellipse.Style>
+                                </Ellipse>
+
+                                <TextBlock Grid.Column="2" Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center">
                                     <TextBlock.Style>
                                         <Style TargetType="TextBlock">
                                             <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}"/>
                                             <Style.Triggers>
-                                                <DataTrigger Binding="{Binding IsChild}" Value="True">
-                                                    <Setter Property="Margin" Value="18,0,0,0"/>
-                                                    <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}"/>
-                                                </DataTrigger>
                                                 <DataTrigger Binding="{Binding IsParent}" Value="True">
                                                     <Setter Property="FontWeight" Value="SemiBold"/>
                                                 </DataTrigger>
@@ -255,15 +308,33 @@
                                         </Style>
                                     </TextBlock.Style>
                                 </TextBlock>
-                            </DockPanel>
+
+                                <Border Grid.Column="3" Style="{StaticResource SidebarBadgeStyle}">
+                                    <TextBlock Text="{Binding Count}" Style="{StaticResource SidebarBadgeTextStyle}"/>
+                                </Border>
+                            </Grid>
                         </DataTemplate>
                     </ListBox.ItemTemplate>
                 </ListBox>
 
-                <StackPanel Grid.Row="6" Margin="0,8,0,0">
-                    <Button Content="导出月度完成" Command="{Binding ExportMonthCommand}"
-                            ToolTip="选择月份导出该月归属的已完成任务为 Markdown，存到 文档\Taskly\"/>
-                    <Button Content="管理分类" Command="{Binding ManageCategoriesCommand}" Margin="0,6,0,0"/>
+                <!-- 底部操作：浅灰底按钮 + 图标 -->
+                <StackPanel Grid.Row="6" Margin="0,10,0,0">
+                    <Button Style="{StaticResource SidebarActionButtonStyle}" Command="{Binding ExportMonthCommand}"
+                            ToolTip="选择月份导出该月归属的已完成任务为 Markdown，存到 文档\Taskly\">
+                        <StackPanel Orientation="Horizontal">
+                            <Path Style="{StaticResource SidebarIconBaseStyle}" Margin="0,0,6,0"
+                                  Data="M 8,3 V 10 M 5.5,7.5 L 8,10 L 10.5,7.5 M 4,13 H 12"/>
+                            <TextBlock Text="导出月度完成" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+                    <Button Style="{StaticResource SidebarActionButtonStyle}" Command="{Binding ManageCategoriesCommand}"
+                            Margin="0,6,0,0">
+                        <StackPanel Orientation="Horizontal">
+                            <Path Style="{StaticResource SidebarIconBaseStyle}" Margin="0,0,6,0"
+                                  Data="M 2.5,2.5 H 7.5 L 13,8 L 8,13 L 2.5,7.5 Z M 5.2,5.5 A 0.7,0.7 0 0 1 6.6,5.5 A 0.7,0.7 0 0 1 5.2,5.5"/>
+                            <TextBlock Text="管理分类" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
                 </StackPanel>
             </Grid>
         </Border>

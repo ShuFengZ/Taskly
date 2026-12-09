@@ -11,10 +11,10 @@
 ### 列表视图
 - 顶部输入框**回车快速添加**；「＋ 新建」对话框填写完整信息
 - 勾选完成（沉底 + 删除线）、编辑、删除（进回收站）
-- 侧栏筛选：全部 / 未完成 / 已完成 / 回收站（带计数）
+- 侧栏筛选：全部 / 未完成 / 已完成 / 回收站（线性图标 + 计数徽标；选中行浅底 + 左侧蓝色指示条）
 - **筛选叠加可视化**：状态 × 优先级 × 分类 × 搜索同时生效（AND）；列表上方活跃筛选 chips 条（并排展示、可单删、可清除全部，无筛选时隐藏）；侧栏组标题非默认时点亮并带当前值（如「优先级 · 高」）
-- **优先级筛选**：侧栏「全部/高/中/低」单选按钮行，与状态/分类/搜索叠加，选择持久化
-- 分类过滤 + 关键字搜索（标题与备注，可叠加）
+- **优先级筛选**：侧栏「全部/高/中/低」分段控件（高/中/低带优先级色点，与列表色条同色），与状态/分类/搜索叠加，选择持久化
+- 分类过滤 + 关键字搜索（标题与备注，可叠加）；侧栏分类行按一级分类显示**色点**（与编辑对话框下拉同色，子分类缩进同色）
 - **剩余天数**：列表/面板日期后追加「还有N天 / 今天 / 明天 / 已过期N天」（按截止日自然日差，跨天事件按结束时间）；今明两天 accent 强调、过期红色；ToolTip 同步显示
 - 排序：未完成在前 → 优先级（高/中/低）→ 截止时间升序 → 创建时间降序
 
@@ -58,6 +58,48 @@
 - 自动存到 `文档\Taskly\Taskly-yyyy-MM-月度完成.md`（UTF-8 BOM）；**同月文件已存在时确认覆盖**
 - **两级分组**：`## 一级（n 项）` 大节内 `### 二级（m 项）` 小节；一级直挂任务列在大节下
 - 统计概览 + 完成日期 + 优先级 + 备注续行 + 时段区间
+
+---
+
+## 截图与快速上手
+
+> 截图位于 `docs/screenshots/`，使用脱敏演示数据截取。
+
+**1️⃣ 列表视图（主界面）**：顶部输入框回车快速添加；「＋ 新建」填完整信息；行内勾选完成 / 编辑 / 删除；右侧日期带剩余天数（今明蓝色、过期红色）。
+
+![列表视图](docs/screenshots/01-list.png)
+
+**2️⃣ 筛选叠加**：状态 × 优先级 × 分类 × 搜索同时生效；列表上方 chips 条显示当前活跃筛选（可单删 / 清除全部），侧栏组标题点亮带当前值。
+
+![筛选叠加](docs/screenshots/02-filters.png)
+
+**3️⃣ 日历视图**：顶栏「日历」切换；月历格子显示当天任务（色点+标题+时间，跨天事件标「续」）；点日期右侧出当日明细面板；双击空白格直接新建当天任务。
+
+![日历视图](docs/screenshots/03-calendar.png)
+
+**4️⃣ 新建 / 编辑对话框**：标题、备注、优先级、分类、开始日期（可选，会议/培训等时段事件）、截止日期（结束时间）；时间支持 `9:00` / `9：00` / `9点30` / `0930` 等容错写法。
+
+![编辑对话框](docs/screenshots/04-edit-dialog.png)
+
+**5️⃣ 分类下拉配色**：按一级分类着色，分组标题不可选、子类缩进同色圆点，快速点选不易串行。
+
+![分类下拉](docs/screenshots/05-category-dropdown.png)
+
+**6️⃣ 分类管理**：两级树感列表；选中/悬停行浮现 ＋子 / ↑ / ↓ / 改名 / 删除；双击行名就地改名（回车确认 / Esc 取消）。
+
+![分类管理](docs/screenshots/06-category-manage.png)
+
+**7️⃣ 回收站**：删除先入回收站（可还原）；彻底删除 / 清空需确认；永久保留、手动清理。
+
+![回收站](docs/screenshots/07-trash.png)
+
+**8️⃣ 月度导出**：「导出月度完成」选任意月份（默认上月），实时预览归属完成数；导出 Markdown 到 `文档\Taskly\`，两级分组，同月文件存在时确认覆盖。
+
+![月度导出](docs/screenshots/08-export-month.png)
+
+**9️⃣ 深色主题**：顶栏一键切换并持久化，标题栏随主题换色；点关闭隐藏到托盘，单击/双击托盘图标恢复，右键菜单打开/退出。
+
+![深色主题](docs/screenshots/09-dark.png)
 
 ---
 
@@ -109,14 +151,16 @@ dotnet build Taskly.csproj -c Release # Release
 Taskly/
 ├── Models/            POCO：TodoItem / Category / AppSettings
 ├── Services/          DataStore(JSON 门面) / JsonStorage / ReminderService /
-│                      TrayService / ThemeService / MonthlyExportService / TimeInput
+│                      TrayService / ThemeService / MonthlyExportService / TimeInput /
+│                      CategoryPalette（一级分类配色，侧栏与编辑对话框共用）
 ├── ViewModels/        MainViewModel / CalendarViewModel / DayViewModel /
 │                      TodoItemViewModel / CategoryViewModel / ViewModelBase / RelayCommand
 ├── Converters/        优先级色点 / 日期友好文本 / 格子时间(按日换算) 等
 ├── Views/             TaskEditDialog / CategoryManageDialog / CategoryOption
-├── Themes/            Light.xaml / Dark.xaml（同名画刷键）/ Controls.xaml（隐式样式）
+├── Themes/            Light.xaml / Dark.xaml（同名画刷键）/ Controls.xaml（隐式样式 + 侧栏、分段控件等具名样式）
 ├── MainWindow.xaml    列表 / 日历 / 回收站三态主界面
 ├── App.xaml(.cs)      组合根与生命周期（托盘常驻、退出落盘）
+├── docs/screenshots/  README 配图（脱敏演示数据）
 └── app.ico            应用图标（16–256 多尺寸）
 ```
 
@@ -141,3 +185,4 @@ Taskly/
 - 隐式 Window 样式可能不生效：窗口根显式声明 Background / TextElement.Foreground / 字体
 - Win10 DWM 标题栏换色需 `SetWindowPos(FRAMECHANGED)` + `InvalidateRect/UpdateWindow` + `WM_NCACTIVATE` 强制完整重组
 - net48 无 record/init/DateOnly/Range/x:Bind；含中文的 PowerShell 脚本需 UTF-8 BOM
+- 依赖属性的本地值优先级高于 Style 触发器：要由 DataTrigger 控制的属性（如 Margin）默认值须写在 Style 里，不能直接写在元素上

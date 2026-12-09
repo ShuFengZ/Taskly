@@ -6,12 +6,12 @@ using Taskly.Models;
 
 namespace Taskly.Converters
 {
-    /// <summary>优先级 → 色条画刷（两主题下恒定色）。</summary>
+    /// <summary>优先级 → 色条画刷（两主题下恒定色）。公开画刷供侧栏分段控件色点直接引用。</summary>
     public sealed class PriorityToBrushConverter : IValueConverter
     {
-        private static readonly Brush HighBrush = CreateFrozen("#E5484D");
-        private static readonly Brush MediumBrush = CreateFrozen("#F5A623");
-        private static readonly Brush LowBrush = CreateFrozen("#46A758");
+        public static readonly Brush HighBrush = CreateFrozen("#E5484D");
+        public static readonly Brush MediumBrush = CreateFrozen("#F5A623");
+        public static readonly Brush LowBrush = CreateFrozen("#46A758");
 
         private static Brush CreateFrozen(string hex)
         {
