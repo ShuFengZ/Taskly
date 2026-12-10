@@ -143,7 +143,7 @@ git --no-pager log -1 --pretty=format:'%h %s' && echo "" && git status -sb | hea
 
 ## 4. 项目 git 配置备忘
 
-- 全局用户名：`ShuFengZ`，邮箱：`506600951@qq.com`
+- 全局用户名 / 邮箱：以 `git config user.name` / `git config user.email` 为准（不在文档中记录，避免公开仓库暴露个人信息）
 - 远程：`origin` = `https://github.com/ShuFengZ/Taskly.git`
 - 本地分支 `main` 跟踪 `origin/main`
 - `.gitignore` 已忽略：`bin/`、`obj/`、`dist/`、`.vs/`、`.idea/`、`.vscode/`、`packages/`、`*.log` 等
