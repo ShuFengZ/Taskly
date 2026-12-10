@@ -23,7 +23,7 @@ namespace Taskly
             _data.Load();
             ThemeService.Apply(_data.Settings.Theme);
 
-            _tray = new TrayService(ShowMainWindow, RequestExit);
+            _tray = new TrayService(ShowMainWindow, RequestExit, OpenDataFolder);
             _tray.Initialize();
 
             var window = new MainWindow
@@ -65,6 +65,17 @@ namespace Taskly
         {
             IsExiting = true;
             Shutdown();
+        }
+
+        /// <summary>托盘菜单：资源管理器打开数据目录，换机时拷走三个 JSON。</summary>
+        public void OpenDataFolder()
+        {
+            if (_data == null) return;
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+            {
+                FileName = _data.DataDirectory,
+                UseShellExecute = true
+            });
         }
 
         /// <summary>点关闭 → 隐藏到托盘（首次气泡提示一次）；真正退出时放行。</summary>

@@ -16,14 +16,16 @@ namespace Taskly.Services
     {
         private readonly Action _showMainWindow;
         private readonly Action _exitRequested;
+        private readonly Action _openDataFolder;
         private WinForms.NotifyIcon? _notifyIcon;
         private Drawing.Icon? _icon;
         private IntPtr _hIcon;
 
-        public TrayService(Action showMainWindow, Action exitRequested)
+        public TrayService(Action showMainWindow, Action exitRequested, Action openDataFolder)
         {
             _showMainWindow = showMainWindow;
             _exitRequested = exitRequested;
+            _openDataFolder = openDataFolder;
         }
 
         public void Initialize()
@@ -32,6 +34,7 @@ namespace Taskly.Services
 
             var menu = new WinForms.ContextMenuStrip();
             menu.Items.Add("打开 Taskly", null, (s, e) => _showMainWindow());
+            menu.Items.Add("打开数据文件夹", null, (s, e) => _openDataFolder());
             menu.Items.Add("退出", null, (s, e) => _exitRequested());
             menu.Renderer = new WinForms.ToolStripProfessionalRenderer(new ThemeMenuColors());
             menu.Opening += (s, e) =>
