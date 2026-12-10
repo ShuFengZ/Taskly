@@ -320,6 +320,13 @@
         </Setter>
     </Style>
 
+    <!-- 顶栏分段：内容撑宽度，需水平内边距避免文字贴邻格/高亮底贴边（侧栏分段格宽充裕仍用 0,3）；
+         字号 13 与顶栏输入框/按钮齐平（侧栏分段 12） -->
+    <Style x:Key="TopSegmentButtonStyle" TargetType="Button" BasedOn="{StaticResource SegmentButtonStyle}">
+        <Setter Property="Padding" Value="9,4"/>
+        <Setter Property="FontSize" Value="13"/>
+    </Style>
+
     <!-- 无边框图标按钮（侧栏「＋」等）：悬停浮浅底 -->
     <Style x:Key="IconButtonStyle" TargetType="Button">
         <Setter Property="Width" Value="22"/>

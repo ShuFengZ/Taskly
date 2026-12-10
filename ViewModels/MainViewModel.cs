@@ -84,7 +84,7 @@ namespace Taskly.ViewModels
         private int CountStatus(int statusIndex)
             => Tasks.Count(t => MatchesWith(t, statusIndex, SelectedCategory, CountScopeMonth));
         public bool IsEmptyView => !TasksView.Cast<object>().Any();
-        public string ThemeToggleText => ThemeService.Current == AppTheme.Light ? "深色模式" : "浅色模式";
+        public bool IsDarkTheme => ThemeService.Current == AppTheme.Dark;
 
         public CalendarViewModel Calendar { get; }
 
@@ -95,14 +95,9 @@ namespace Taskly.ViewModels
             set
             {
                 if (SetProperty(ref _isCalendarView, value))
-                {
-                    OnPropertyChanged(nameof(ViewToggleText));
                     RefreshView(); // 徽标范围随视图切换：日历=显示月 / 列表=全时段
-                }
             }
         }
-
-        public string ViewToggleText => IsCalendarView ? "列表" : "日历";
 
         // ---------- 活跃筛选可视化（chips 条 + 组标题点亮） ----------
         public bool IsStatusFiltered => SelectedFilterIndex == 1 || SelectedFilterIndex == 2;
@@ -156,10 +151,10 @@ namespace Taskly.ViewModels
         public ICommand NewTaskCommand { get; }
         public ICommand EditTaskCommand { get; }
         public ICommand DeleteTaskCommand { get; }
-        public ICommand ToggleThemeCommand { get; }
+        public ICommand SetThemeCommand { get; }
         public ICommand ManageCategoriesCommand { get; }
         public ICommand ExportMonthCommand { get; }
-        public ICommand ToggleViewCommand { get; }
+        public ICommand SetViewCommand { get; }
         public ICommand RestoreTaskCommand { get; }
         public ICommand PurgeTaskCommand { get; }
         public ICommand EmptyTrashCommand { get; }
@@ -179,10 +174,10 @@ namespace Taskly.ViewModels
             NewTaskCommand = new RelayCommand(_ => NewTask());
             EditTaskCommand = new RelayCommand(p => EditTask(p as TodoItemViewModel));
             DeleteTaskCommand = new RelayCommand(p => DeleteTask(p as TodoItemViewModel));
-            ToggleThemeCommand = new RelayCommand(_ => ToggleTheme());
+            SetThemeCommand = new RelayCommand(p => SetTheme(p as string == "1" ? AppTheme.Dark : AppTheme.Light));
             ManageCategoriesCommand = new RelayCommand(_ => ManageCategories());
             ExportMonthCommand = new RelayCommand(_ => ExportMonth());
-            ToggleViewCommand = new RelayCommand(_ => ToggleView());
+            SetViewCommand = new RelayCommand(p => SetView(p as string == "1"));
             RestoreTaskCommand = new RelayCommand(p => RestoreTask(p as TodoItemViewModel));
             PurgeTaskCommand = new RelayCommand(p => PurgeTask(p as TodoItemViewModel));
             EmptyTrashCommand = new RelayCommand(_ => EmptyTrash(), _ => TrashCount > 0);
@@ -266,11 +261,13 @@ namespace Taskly.ViewModels
             }
         }
 
-        private void ToggleView()
+        /// <summary>分段直选：点当前项无操作；回收站视图点日历先退出回收站。</summary>
+        private void SetView(bool calendar)
         {
-            if (SelectedFilterIndex == 3) SelectedFilterIndex = 0;
-            IsCalendarView = !IsCalendarView;
-            _data.Settings.IsCalendarView = IsCalendarView;
+            if (calendar && SelectedFilterIndex == 3) SelectedFilterIndex = 0;
+            if (IsCalendarView == calendar) return;
+            IsCalendarView = calendar;
+            _data.Settings.IsCalendarView = calendar;
             _data.SaveSettings();
             Calendar.Refresh();
         }
@@ -348,13 +345,13 @@ namespace Taskly.ViewModels
             OnTaskMutated();
         }
 
-        private void ToggleTheme()
+        private void SetTheme(AppTheme theme)
         {
-            var next = ThemeService.Current == AppTheme.Light ? AppTheme.Dark : AppTheme.Light;
-            ThemeService.Apply(next);
-            _data.Settings.Theme = next;
+            if (ThemeService.Current == theme) return;
+            ThemeService.Apply(theme);
+            _data.Settings.Theme = theme;
             _data.SaveSettings();
-            OnPropertyChanged(nameof(ThemeToggleText));
+            OnPropertyChanged(nameof(IsDarkTheme));
         }
 
         private void ManageCategories()
