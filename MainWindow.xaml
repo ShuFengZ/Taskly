@@ -70,11 +70,11 @@
                     <RowDefinition Height="Auto"/>
                 </Grid.RowDefinitions>
 
-                <StackPanel Grid.Row="0" Margin="6,2,4,6">
+                <StackPanel Grid.Row="0" Margin="6,2,4,14">
                     <TextBlock Text="Taskly" FontSize="16" FontWeight="Bold"
                                Foreground="{DynamicResource AccentBrush}"/>
                     <!-- 徽标口径提示：日历=显示月 / 列表=全时段，解释切换视图时数字跳变 -->
-                    <TextBlock Text="{Binding CountScopeText}" FontSize="11" Margin="0,2,0,0"
+                    <TextBlock Text="{Binding CountScopeText}" FontSize="11" Margin="0,3,0,0"
                                Foreground="{DynamicResource SecondaryTextBrush}"/>
                 </StackPanel>
 
@@ -988,9 +988,11 @@
                                                         <ColumnDefinition Width="*"/>
                                                     </Grid.ColumnDefinitions>
                                                     <CheckBox Grid.Column="0" IsChecked="{Binding IsCompleted}"
-                                                              VerticalAlignment="Top" Margin="0,2,6,0"
+                                                              VerticalAlignment="Top" Margin="0,0,6,0"
                                                               AutomationProperties.Name="{Binding Title}"/>
-                                                    <Rectangle Grid.Column="1" Width="3" RadiusX="1.5" RadiusY="1.5" Margin="0,2,6,2"
+                                                    <!-- 固定高+顶距：与首行标题中心对齐（Stretch 会随行高偏移中心） -->
+                                                    <Rectangle Grid.Column="1" Width="3" Height="14" RadiusX="1.5" RadiusY="1.5"
+                                                               VerticalAlignment="Top" Margin="0,1,6,0"
                                                                Fill="{Binding Priority, Converter={StaticResource PriorityToBrush}}"/>
                                                     <TextBlock Grid.Column="2" Text="{Binding Title}" FontSize="12.5"
                                                                TextWrapping="Wrap" MaxHeight="34" TextTrimming="CharacterEllipsis"

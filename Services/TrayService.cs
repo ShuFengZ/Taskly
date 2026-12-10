@@ -42,6 +42,7 @@ namespace Taskly.Services
                 menu.ForeColor = ThemeService.Current == AppTheme.Dark
                     ? Drawing.Color.FromArgb(232, 232, 234)
                     : Drawing.Color.FromArgb(31, 35, 40);
+                RefreshMenuImages(menu);
             };
 
             _notifyIcon = new WinForms.NotifyIcon
@@ -51,6 +52,7 @@ namespace Taskly.Services
                 ContextMenuStrip = menu,
                 Visible = true
             };
+            RefreshMenuImages(menu);
             _notifyIcon.DoubleClick += (s, e) => _showMainWindow();
             _notifyIcon.MouseClick += (s, e) =>
             {
@@ -79,6 +81,11 @@ namespace Taskly.Services
                 _notifyIcon.Dispose();
                 _notifyIcon = null;
             }
+            if (_menuImages != null)
+            {
+                foreach (var bmp in _menuImages) bmp.Dispose();
+                _menuImages = null;
+            }
             _icon?.Dispose();
             _icon = null;
             if (_hIcon != IntPtr.Zero)
@@ -86,6 +93,110 @@ namespace Taskly.Services
                 DestroyIcon(_hIcon);
                 _hIcon = IntPtr.Zero;
             }
+        }
+
+        // ---------- 菜单图标：16×16 GDI+ 运行时绘制，线色随主题 ----------
+
+        private Drawing.Bitmap[]? _menuImages;
+        private AppTheme _menuImagesTheme = (AppTheme)(-1);
+
+        private void RefreshMenuImages(WinForms.ContextMenuStrip menu)
+        {
+            var theme = ThemeService.Current;
+            if (_menuImages != null && _menuImagesTheme == theme) return;
+            var old = _menuImages;
+            _menuImages = new[] { CreateOpenImage(), CreateFolderImage(theme), CreateExitImage(theme) };
+            _menuImagesTheme = theme;
+            for (var i = 0; i < menu.Items.Count && i < _menuImages.Length; i++)
+                menu.Items[i].Image = _menuImages[i];
+            if (old != null) foreach (var bmp in old) bmp.Dispose();
+        }
+
+        private static Drawing.Color MenuStroke(AppTheme theme)
+            => theme == AppTheme.Dark ? Drawing.Color.FromArgb(232, 232, 234) : Drawing.Color.FromArgb(31, 35, 40);
+
+        private static Drawing.Pen MenuPen(AppTheme theme)
+            => new Drawing.Pen(MenuStroke(theme), 1.4f)
+            {
+                StartCap = LineCap.Round,
+                EndCap = LineCap.Round,
+                LineJoin = LineJoin.Round
+            };
+
+        /// <summary>打开 Taskly：蓝底圆角 + 白勾，与托盘/窗口图标同语言。</summary>
+        private static Drawing.Bitmap CreateOpenImage()
+        {
+            var bmp = new Drawing.Bitmap(16, 16);
+            using (var g = Drawing.Graphics.FromImage(bmp))
+            {
+                g.SmoothingMode = SmoothingMode.AntiAlias;
+                using (var bg = new Drawing.SolidBrush(Drawing.Color.FromArgb(45, 125, 250)))
+                using (var shape = RoundedRect(new Drawing.Rectangle(0, 0, 15, 15), 4))
+                    g.FillPath(bg, shape);
+                using (var pen = new Drawing.Pen(Drawing.Color.White, 1.8f)
+                {
+                    StartCap = LineCap.Round,
+                    EndCap = LineCap.Round,
+                    LineJoin = LineJoin.Round
+                })
+                    g.DrawLines(pen, new[]
+                    {
+                        new Drawing.PointF(4.5f, 8.2f),
+                        new Drawing.PointF(7f, 10.7f),
+                        new Drawing.PointF(11.5f, 5.2f)
+                    });
+            }
+            return bmp;
+        }
+
+        /// <summary>打开数据文件夹：线框文件夹。</summary>
+        private static Drawing.Bitmap CreateFolderImage(AppTheme theme)
+        {
+            var bmp = new Drawing.Bitmap(16, 16);
+            using (var g = Drawing.Graphics.FromImage(bmp))
+            {
+                g.SmoothingMode = SmoothingMode.AntiAlias;
+                using (var pen = MenuPen(theme))
+                    g.DrawLines(pen, new[]
+                    {
+                        new Drawing.PointF(2f, 4.5f),
+                        new Drawing.PointF(6f, 4.5f),
+                        new Drawing.PointF(7.5f, 6f),
+                        new Drawing.PointF(14f, 6f),
+                        new Drawing.PointF(14f, 12.5f),
+                        new Drawing.PointF(2f, 12.5f),
+                        new Drawing.PointF(2f, 4.5f)
+                    });
+            }
+            return bmp;
+        }
+
+        /// <summary>退出：门框 + 向外箭头。</summary>
+        private static Drawing.Bitmap CreateExitImage(AppTheme theme)
+        {
+            var bmp = new Drawing.Bitmap(16, 16);
+            using (var g = Drawing.Graphics.FromImage(bmp))
+            {
+                g.SmoothingMode = SmoothingMode.AntiAlias;
+                using (var pen = MenuPen(theme))
+                {
+                    g.DrawLines(pen, new[]
+                    {
+                        new Drawing.PointF(9f, 3f),
+                        new Drawing.PointF(3.5f, 3f),
+                        new Drawing.PointF(3.5f, 13f),
+                        new Drawing.PointF(9f, 13f)
+                    });
+                    g.DrawLines(pen, new[] { new Drawing.PointF(7f, 8f), new Drawing.PointF(13.5f, 8f) });
+                    g.DrawLines(pen, new[]
+                    {
+                        new Drawing.PointF(11f, 5.5f),
+                        new Drawing.PointF(13.5f, 8f),
+                        new Drawing.PointF(11f, 10.5f)
+                    });
+                }
+            }
+            return bmp;
         }
 
         private static Drawing.Icon CreateAppIcon(out IntPtr hIcon)
