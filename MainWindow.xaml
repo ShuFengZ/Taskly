@@ -95,7 +95,7 @@
                 </TextBlock>
                 <ListBox Grid.Row="2" SelectedIndex="{Binding SelectedFilterIndex}"
                          ItemContainerStyle="{StaticResource SidebarItemStyle}">
-                    <ListBoxItem>
+                    <ListBoxItem AutomationProperties.Name="全部">
                         <DockPanel>
                             <Border DockPanel.Dock="Right" Style="{StaticResource SidebarBadgeStyle}">
                                 <TextBlock Text="{Binding DataContext.AllCount, RelativeSource={RelativeSource AncestorType=Window}}"
@@ -106,7 +106,7 @@
                             <TextBlock Text="全部" VerticalAlignment="Center"/>
                         </DockPanel>
                     </ListBoxItem>
-                    <ListBoxItem>
+                    <ListBoxItem AutomationProperties.Name="未完成">
                         <DockPanel>
                             <Border DockPanel.Dock="Right" Style="{StaticResource SidebarBadgeStyle}">
                                 <TextBlock Text="{Binding DataContext.ActiveCount, RelativeSource={RelativeSource AncestorType=Window}}"
@@ -117,7 +117,7 @@
                             <TextBlock Text="未完成" VerticalAlignment="Center"/>
                         </DockPanel>
                     </ListBoxItem>
-                    <ListBoxItem>
+                    <ListBoxItem AutomationProperties.Name="已完成">
                         <DockPanel>
                             <Border DockPanel.Dock="Right" Style="{StaticResource SidebarBadgeStyle}">
                                 <TextBlock Text="{Binding DataContext.CompletedCount, RelativeSource={RelativeSource AncestorType=Window}}"
@@ -128,7 +128,7 @@
                             <TextBlock Text="已完成" VerticalAlignment="Center"/>
                         </DockPanel>
                     </ListBoxItem>
-                    <ListBoxItem>
+                    <ListBoxItem AutomationProperties.Name="回收站">
                         <DockPanel>
                             <Border DockPanel.Dock="Right" Style="{StaticResource SidebarBadgeStyle}">
                                 <TextBlock Text="{Binding DataContext.TrashCount, RelativeSource={RelativeSource AncestorType=Window}}"
@@ -170,7 +170,8 @@
                                 </Button.Style>
                                 全部
                             </Button>
-                            <Button Command="{Binding SetPriorityFilterCommand}" CommandParameter="1">
+                            <Button Command="{Binding SetPriorityFilterCommand}" CommandParameter="1"
+                                    AutomationProperties.Name="高">
                                 <Button.Style>
                                     <Style TargetType="Button" BasedOn="{StaticResource SegmentButtonStyle}">
                                         <Style.Triggers>
@@ -250,6 +251,7 @@
                 <ListBox Grid.Row="5" ItemsSource="{Binding CategoryViews}" SelectedItem="{Binding SelectedCategory}">
                     <ListBox.ItemContainerStyle>
                         <Style TargetType="ListBoxItem" BasedOn="{StaticResource SidebarItemStyle}">
+                            <Setter Property="AutomationProperties.Name" Value="{Binding Name}"/>
                             <EventSetter Event="PreviewMouseLeftButtonDown" Handler="OnCategoryItemMouseDown"/>
                         </Style>
                     </ListBox.ItemContainerStyle>
@@ -325,6 +327,7 @@
                 <!-- 底部操作：浅灰底按钮 + 图标 -->
                 <StackPanel Grid.Row="6" Margin="0,10,0,0">
                     <Button Style="{StaticResource SidebarActionButtonStyle}" Command="{Binding ExportMonthCommand}"
+                            AutomationProperties.Name="导出月度完成"
                             ToolTip="选择月份导出该月归属的已完成任务为 Markdown，存到 文档\Taskly\">
                         <StackPanel Orientation="Horizontal">
                             <Path Style="{StaticResource SidebarIconBaseStyle}" Margin="0,0,6,0"
@@ -333,6 +336,7 @@
                         </StackPanel>
                     </Button>
                     <Button Style="{StaticResource SidebarActionButtonStyle}" Command="{Binding ManageCategoriesCommand}"
+                            AutomationProperties.Name="管理分类"
                             Margin="0,6,0,0">
                         <StackPanel Orientation="Horizontal">
                             <Path Style="{StaticResource SidebarIconBaseStyle}" Margin="0,0,6,0"
