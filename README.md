@@ -118,7 +118,10 @@ dotnet build Taskly.csproj -c Release # Release
 ```
 
 ### 分发
-`dist\Taskly.zip` 为发布包（Release），内含三个文件：
+
+**GitHub Releases 下载（推荐）**：[下载最新版 Taskly.zip](https://github.com/ShuFengZ/Taskly/releases/latest/download/Taskly.zip)，各历史版本见 [Releases 页](https://github.com/ShuFengZ/Taskly/releases)。
+
+`dist\Taskly.zip` 为发布包，内含三个文件：
 
 | 文件 | 说明 |
 |---|---|
@@ -126,7 +129,7 @@ dotnet build Taskly.csproj -c Release # Release
 | Newtonsoft.Json.dll | 唯一第三方依赖，**不可省略** |
 | Taskly.exe.config | 运行时配置 |
 
-同事解压即用；未签名 exe 首次运行可能触发 SmartScreen，选「更多信息 → 仍要运行」。
+解压即用；未签名 exe 首次运行可能触发 SmartScreen，选「更多信息 → 仍要运行」。发新版流程：Release 构建后重打 `dist\Taskly.zip`，打 tag（如 `v1.1`）并用 `gh release create` 或 GitHub API 上传为新 Release 附件。
 
 ---
 

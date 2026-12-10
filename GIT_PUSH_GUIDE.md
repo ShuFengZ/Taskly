@@ -1,0 +1,152 @@
+# 推送到 GitHub 操作指南
+
+> 本文档供 AI 助手（或其他工具）在执行「提交并推送到 GitHub」任务时直接调用。
+> 目标仓库：`https://github.com/ShuFengZ/Taskly.git`
+> 默认分支：`main`
+> 项目路径：`D:\CSharpForAutoCAD\Taskly`
+
+---
+
+## 0. 关键前置知识（必读，避免踩坑）
+
+本项目历史上踩过以下坑，**必须**遵守：
+
+1. **git 可用性**：本项目会话通常运行在 Git Bash（bash）中，`git` 直接可用，无需额外配置 PATH。若在 PowerShell 中遇到 `git` 无法识别，先执行：
+   ```powershell
+   $env:Path += ";C:\Program Files\Git\bin;C:\Program Files\Git\cmd"
+   ```
+2. **中文提交信息**：本项目的 bash 会话中 `git commit -m "中文信息"` 实测可靠（仓库历史提交均为正确中文）。若某次会话出现乱码（`鍙` 等），改用唯一可靠方案：用写文件工具把中文提交信息写入临时文件（保证 UTF-8），再 `git commit -F 临时文件`，用完立即删除。
+3. **暂存方式**：优先 `git add -u`（只暂存已跟踪文件的改动）或 `git add 指定文件`。`obj/`、`dist/`、`bin/` 均已被 `.gitignore` 排除，误提交风险低，但临时验证副本（如 `obj/uicheck/`）习惯上应清理后再提交。
+4. **远程可能已同步**：先查 `git status`。如果工作树干净、本地与 `origin/main` 同步，说明改动已推送，**不要重复提交**，直接告知用户。
+5. **运行中的实例会锁定 exe**：用户经常开着 Taskly。`dotnet build` 若报 MSB3021 / MSB3027（`bin\...\Taskly.exe` 被占用），说明编译本身已通过、只是无法覆盖输出——**不要杀用户的进程**。验证编译可输出到临时目录：
+   ```powershell
+   $out = "D:\CSharpForAutoCAD\Taskly\obj\_build_check"
+   dotnet build Taskly.csproj -c Debug -v q --nologo -p:OutputPath=$out -p:AppendTargetFrameworkToOutputPath=false
+   Remove-Item -Recurse -Force $out
+   ```
+   或等用户从托盘退出后再重试主构建。
+6. **dist 重打包的两个坑**（UI 改动推送时按用户要求一并重打 `dist\Taskly.zip`）：
+   - `Compress-Archive` 对**正在运行的 exe/dll 是独占读**，会失败；且 `-Force` 会**先删旧 zip**，失败后旧包就没了。可靠流程：先用 `Copy-Item`（读共享，可拷贝运行中的文件）把三件套拷到暂存目录，再从暂存目录压缩：
+     ```powershell
+     $stage = "D:\CSharpForAutoCAD\Taskly\obj\zipstage"
+     Remove-Item $stage -Recurse -Force -ErrorAction SilentlyContinue
+     New-Item -ItemType Directory -Path $stage | Out-Null
+     Copy-Item "bin\Release\net48\Taskly.exe","bin\Release\net48\Newtonsoft.Json.dll","bin\Release\net48\Taskly.exe.config" $stage
+     Compress-Archive -Path "$stage\*" -DestinationPath "dist\Taskly.zip" -Force
+     Remove-Item $stage -Recurse -Force
+     ```
+   - zip 须由 **Release** 输出打包（`dotnet build Taskly.csproj -c Release`），三件套即可：`Taskly.exe` + `Newtonsoft.Json.dll` + `Taskly.exe.config`。
+7. **push 时凭据警告无害**：输出中可能出现 `git-credential-manager.exe: No such file or directory`（WorkBuddy 便携 Git 自带的 GCM 路径失效），凭据会从其他途径取得，**推送本身成功**，不用处理；除非用户要求修复 `credential.helper` 配置。
+8. **提交信息尾部**：按本仓库惯例，提交信息末尾加：
+   ```
+   Co-Authored-By: Claude <noreply@anthropic.com>
+   ```
+
+---
+
+## 1. 标准推送流程
+
+### 步骤 1：检查状态
+
+```bash
+cd "D:\CSharpForAutoCAD\Taskly" && git status --short && git status -sb | head -2
+```
+
+处理分支情况：
+- **无输出且 `## main...origin/main` 无 ahead/behind** → 已全部推送，告知用户"无需重复操作"并结束。
+- **有 `M` / `??` 条目** → 继续步骤 2。
+- **`## main...origin/main [ahead N]`** → 本地有未推送提交，直接跳到步骤 4（push）。
+
+### 步骤 2：组织提交信息
+
+中文提交信息，首行为一句话摘要（本项目惯例：中文、无前缀），空一行后列要点。写入方式见前置知识第 2 条。
+
+### 步骤 3：暂存并提交
+
+```bash
+cd "D:\CSharpForAutoCAD\Taskly" && git add -u && git commit -m "提交标题
+
+- 要点一
+- 要点二
+
+Co-Authored-By: Claude <noreply@anthropic.com>"
+```
+
+> 新增文件（如新截图、新源文件）`git add -u` 不会包含，需 `git add <文件>` 显式加入。
+
+### 步骤 4：推送
+
+```bash
+cd "D:\CSharpForAutoCAD\Taskly" && git push
+```
+
+如果 push 被拒（`! [rejected]` / non-fast-forward）：
+```bash
+git pull --rebase
+git push
+```
+> 除非明确必要，不要用 `git push --force`。修正已推送的提交信息用 `git commit --amend` + `git push --force-with-lease`。
+
+### 步骤 5：验证
+
+```bash
+cd "D:\CSharpForAutoCAD\Taskly" && git --no-pager log -1 --pretty=format:'%h %s' && echo "" && git status -sb | head -2
+```
+
+确认：
+- 提交信息显示为**正确中文**（不是乱码）。
+- 工作树干净、与 `origin/main` 同步。
+- 输出给用户：提交哈希、提交信息、涉及文件数、推送区间（如 `ff6a6b8..72eae00 main -> main`）。
+
+### 步骤 6（按需）：UI 改动时重打 dist 包
+
+界面有改动的提交，推送后按前置知识第 6 条流程重打 `dist\Taskly.zip`，并向用户报告包内三件套的大小。`dist/` 不入 git，zip 无需提交。
+
+---
+
+## 2. 常见问题排查
+
+| 现象 | 原因 | 解决 |
+|------|------|------|
+| `git` 无法识别 | PowerShell 会话未加载 PATH | `$env:Path += ";C:\Program Files\Git\bin;C:\Program Files\Git\cmd"` |
+| 提交信息乱码（`鍙` 等） | 命令行传中文被损坏 | 写 UTF-8 临时文件 + `git commit -F`，用完删除 |
+| 编译报 MSB3021 / MSB3027 exe 被占用 | 用户正运行 Taskly 锁住 `bin` 输出 | 不要杀进程；用 `-p:OutputPath=临时目录` 验证编译，或等用户退出后重试 |
+| `Compress-Archive` 失败且旧 zip 消失 | 独占读运行中的 exe + `-Force` 先删旧包 | 按"暂存目录 Copy-Item → 压缩"流程重打（前置知识第 6 条） |
+| push 输出 git-credential-manager 报错 | WorkBuddy 便携 Git 的 GCM 路径失效 | 无害，推送已成功；除非用户要求修复 credential.helper |
+| 工作树干净但用户要求推送 | 改动已提交并推送 | 查 `git log origin/main`，告知无需重复推送 |
+| push 被拒 non-fast-forward | 远程有新提交 | `git pull --rebase` 后重试 push |
+| 新加的文件没进提交 | 只用了 `git add -u` | 对新文件显式 `git add <文件>` 后 amend 或补提交 |
+
+---
+
+## 3. 一次性模板（复制即用）
+
+```bash
+# 1. 状态检查
+cd "D:\CSharpForAutoCAD\Taskly" && git status --short && git status -sb | head -2
+
+# 2. 暂存（新文件需显式 add）
+git add -u
+
+# 3. 提交 + 推送（若中文乱码改用 commit -F 临时文件）
+git commit -m "提交标题
+
+- 要点
+
+Co-Authored-By: Claude <noreply@anthropic.com>" && git push
+
+# 4. 验证
+git --no-pager log -1 --pretty=format:'%h %s' && echo "" && git status -sb | head -2
+```
+
+---
+
+## 4. 项目 git 配置备忘
+
+- 全局用户名：`ShuFengZ`，邮箱：`506600951@qq.com`
+- 远程：`origin` = `https://github.com/ShuFengZ/Taskly.git`
+- 本地分支 `main` 跟踪 `origin/main`
+- `.gitignore` 已忽略：`bin/`、`obj/`、`dist/`、`.vs/`、`.idea/`、`.vscode/`、`packages/`、`*.log` 等
+- 仓库跟踪内容：全部源码（`Models/`、`ViewModels/`、`Views/`、`Services/`、`Converters/`、`Themes/`）、`MainWindow.xaml(.cs)`、`App.xaml(.cs)`、`app.ico`、`Taskly.csproj`、`Taskly.sln`、`README.md`、`GIT_PUSH_GUIDE.md`、`docs/screenshots/`（九张 README 截图）
+- `dist\Taskly.zip` 是发布包，**不入 git**；UI 改动推送时用 Release 输出重打（见前置知识第 6 条）
+- README 截图重拍有安全流程：`obj/uicheck` 临时副本 + `TASKLY_DATA_DIR` 环境变量重定向 + 脱敏演示数据，**绝不碰 `%AppData%\Taskly` 真实数据**；含中文的 PowerShell 脚本须保存为 UTF-8 **带 BOM**（PS 5.1 无 BOM 会按 ANSI 读出乱码）
