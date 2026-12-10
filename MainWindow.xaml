@@ -2,7 +2,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:conv="clr-namespace:Taskly.Converters"
-        Title="Taskly - 个人待办" Height="740" Width="1320" MinWidth="1120" MinHeight="680"
+        Title="Taskly - 个人待办" Height="787.5" Width="1400" MinWidth="1120" MinHeight="680"
         WindowStartupLocation="CenterScreen"
         Background="{DynamicResource WindowBackgroundBrush}"
         TextElement.Foreground="{DynamicResource PrimaryTextBrush}"
@@ -731,9 +731,32 @@
                 </Grid.Style>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="10"/>
-                    <ColumnDefinition Width="280"/>
+                    <!-- 折叠把手竖条：展开◀ / 收起▶；收起后仍留在右缘作展开入口 -->
+                    <ColumnDefinition Width="14"/>
+                    <!-- Auto：面板展开 = 固定宽 360；收起时 Visibility 归零，日历独享主区 -->
+                    <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
+
+                <!-- 折叠把手：全高竖条可点，三角居中作方向提示；展开▶收起 / 收起◀展开 -->
+                <Button Grid.Column="1" Style="{StaticResource PanelGripStyle}"
+                        Command="{Binding ToggleDayPanelCommand}"
+                        ToolTip="{Binding PanelToggleText}"
+                        AutomationProperties.Name="{Binding PanelToggleText}"
+                        AutomationProperties.AutomationId="DayPanelToggle">
+                    <Path Width="14" Height="16"
+                          Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}">
+                        <Path.Style>
+                            <Style TargetType="Path">
+                                <Setter Property="Data" Value="M 5,3 L 11,8 L 5,13 Z"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsDayPanelCollapsed}" Value="True">
+                                        <Setter Property="Data" Value="M 9,3 L 3,8 L 9,13 Z"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Path.Style>
+                    </Path>
+                </Button>
 
                 <!-- 左：月导航 + 星期头 + 42 格 -->
                 <Grid Grid.Column="0">
@@ -775,7 +798,8 @@
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
 
-                    <ItemsControl Grid.Row="2" ItemsSource="{Binding Calendar.Days}">
+                    <ItemsControl x:Name="DayGrid" Grid.Row="2" ItemsSource="{Binding Calendar.Days}"
+                                  SizeChanged="OnDayGridSizeChanged">
                         <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate>
                                 <!-- 只定列数，行数随格子数自适应（5/6 行） -->
@@ -900,8 +924,18 @@
                 </Grid>
 
                 <!-- 右：当日明细面板 -->
-                <Border Grid.Column="2" Background="{DynamicResource SidebarBackgroundBrush}"
+                <Border Grid.Column="2" Width="360"
+                        Background="{DynamicResource SidebarBackgroundBrush}"
                         BorderBrush="{DynamicResource DividerBrush}" BorderThickness="1" CornerRadius="6" Padding="10">
+                    <Border.Style>
+                        <Style TargetType="Border">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsDayPanelCollapsed}" Value="True">
+                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Border.Style>
                     <Grid>
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto"/>

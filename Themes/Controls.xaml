@@ -320,6 +320,30 @@
         </Setter>
     </Style>
 
+    <!-- 日历面板折叠把手：全高竖条可点（悬停整条浮底变蓝），三角居中仅作方向提示（展开▶ / 收起◀） -->
+    <Style x:Key="PanelGripStyle" TargetType="Button">
+        <Setter Property="Width" Value="14"/>
+        <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}"/>
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="4">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource HoverBrush}"/>
+                            <Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <!-- 顶栏分段：内容撑宽度，需水平内边距避免文字贴邻格/高亮底贴边（侧栏分段格宽充裕仍用 0,3）；
          字号 13 与顶栏输入框/按钮齐平（侧栏分段 12） -->
     <Style x:Key="TopSegmentButtonStyle" TargetType="Button" BasedOn="{StaticResource SegmentButtonStyle}">

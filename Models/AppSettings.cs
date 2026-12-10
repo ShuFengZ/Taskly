@@ -18,6 +18,8 @@ namespace Taskly.Models
             = new System.Collections.Generic.List<System.Guid>();
         /// <summary>优先级筛选：0=全部 1=高 2=中 3=低。</summary>
         public int PriorityFilter { get; set; }
+        /// <summary>日历当日明细面板收起状态。</summary>
+        public bool PanelCollapsed { get; set; }
         public int SchemaVersion { get; set; } = 1;
     }
 }

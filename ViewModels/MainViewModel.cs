@@ -99,6 +99,24 @@ namespace Taskly.ViewModels
             }
         }
 
+        private bool _isDayPanelCollapsed;
+        /// <summary>当日明细面板收起：日历独享主区（格宽约翻倍），状态持久化。</summary>
+        public bool IsDayPanelCollapsed
+        {
+            get => _isDayPanelCollapsed;
+            set
+            {
+                if (SetProperty(ref _isDayPanelCollapsed, value))
+                {
+                    _data.Settings.PanelCollapsed = value;
+                    _data.SaveSettings();
+                    OnPropertyChanged(nameof(PanelToggleText));
+                }
+            }
+        }
+
+        public string PanelToggleText => IsDayPanelCollapsed ? "展开面板" : "收起面板";
+
         // ---------- 活跃筛选可视化（chips 条 + 组标题点亮） ----------
         public bool IsStatusFiltered => SelectedFilterIndex == 1 || SelectedFilterIndex == 2;
         public bool IsPriorityFiltered => PriorityFilter > 0;
@@ -155,6 +173,7 @@ namespace Taskly.ViewModels
         public ICommand ManageCategoriesCommand { get; }
         public ICommand ExportMonthCommand { get; }
         public ICommand SetViewCommand { get; }
+        public ICommand ToggleDayPanelCommand { get; }
         public ICommand RestoreTaskCommand { get; }
         public ICommand PurgeTaskCommand { get; }
         public ICommand EmptyTrashCommand { get; }
@@ -178,6 +197,7 @@ namespace Taskly.ViewModels
             ManageCategoriesCommand = new RelayCommand(_ => ManageCategories());
             ExportMonthCommand = new RelayCommand(_ => ExportMonth());
             SetViewCommand = new RelayCommand(p => SetView(p as string == "1"));
+            ToggleDayPanelCommand = new RelayCommand(_ => IsDayPanelCollapsed = !IsDayPanelCollapsed);
             RestoreTaskCommand = new RelayCommand(p => RestoreTask(p as TodoItemViewModel));
             PurgeTaskCommand = new RelayCommand(p => PurgeTask(p as TodoItemViewModel));
             EmptyTrashCommand = new RelayCommand(_ => EmptyTrash(), _ => TrashCount > 0);
@@ -200,6 +220,7 @@ namespace Taskly.ViewModels
             RebuildCategoryViews();
             Calendar = new CalendarViewModel(this);
             _isCalendarView = data.Settings.IsCalendarView;
+            _isDayPanelCollapsed = data.Settings.PanelCollapsed;
             _priorityFilter = data.Settings.PriorityFilter;
         }
 

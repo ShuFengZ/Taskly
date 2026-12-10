@@ -82,12 +82,48 @@ namespace Taskly.ViewModels
         /// <summary>唯一外部刷新入口：RefreshView 延后闭包 / 切换视图 / 切月 / 点格调用。</summary>
         internal void Refresh()
         {
+            var (capNoOverflow, capWithOverflow) = CellCapacities();
             foreach (var day in Days)
             {
-                day.UpdateTasks(GetDayTasks(day.Date));
+                day.UpdateTasks(GetDayTasks(day.Date), capNoOverflow, capWithOverflow);
                 day.RefreshToday();
             }
             RebuildSelectedDayTasks();
+        }
+
+        // 格内行高实测估值：日期行 17 / 任务行 16 / 溢出行 14（FontSize 12/11/10.5）
+        private const double DateRowHeight = 17;
+        private const double TaskRowHeight = 16;
+        private const double OverflowRowHeight = 14;
+        private double _gridHeight;
+        private double _cellContentHeight;
+
+        /// <summary>主窗口日格区 SizeChanged 喂入实测高度；未测量前退回 3 行旧行为。</summary>
+        internal void SetGridHeight(double gridHeight)
+        {
+            _gridHeight = gridHeight;
+            UpdateCellHeight();
+        }
+
+        /// <summary>切月改变行数（5/6）但日格区高度不变，SizeChanged 不触发，需主动重算。</summary>
+        private void UpdateCellHeight()
+        {
+            var rows = Days.Count / 7;
+            if (rows == 0 || _gridHeight <= 0) return;
+            // 格外 margin 4 + 边框 2 + 内 padding 6
+            var h = _gridHeight / rows - 12;
+            if (Math.Abs(h - _cellContentHeight) < 0.5) return;
+            _cellContentHeight = h;
+            Refresh();
+        }
+
+        /// <summary>容量自适应：全放得下就全显示；否则预留一行「+N 更多」。</summary>
+        private (int capNoOverflow, int capWithOverflow) CellCapacities()
+        {
+            if (_cellContentHeight <= 0) return (3, 3);
+            var noOverflow = Math.Max(1, (int)((_cellContentHeight - DateRowHeight) / TaskRowHeight));
+            var withOverflow = Math.Max(1, (int)((_cellContentHeight - DateRowHeight - OverflowRowHeight) / TaskRowHeight));
+            return (noOverflow, withOverflow);
         }
 
         private void BuildMonth()
@@ -112,6 +148,7 @@ namespace Taskly.ViewModels
             OnPropertyChanged(nameof(MonthTitle));
             var keep = SelectedDate;
             BuildMonth();
+            UpdateCellHeight();
             var target = keep.HasValue
                 ? Days.FirstOrDefault(d => d.IsCurrentMonth && d.Date == keep.Value)
                 : null;
@@ -126,6 +163,7 @@ namespace Taskly.ViewModels
             _monthFirstDay = new DateTime(today.Year, today.Month, 1);
             OnPropertyChanged(nameof(MonthTitle));
             BuildMonth();
+            UpdateCellHeight();
             SelectDay(Days.First(d => d.Date == today));
             Refresh();
             _owner.OnCalendarMonthChanged();

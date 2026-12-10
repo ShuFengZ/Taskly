@@ -6,7 +6,7 @@ using System.Linq;
 
 namespace Taskly.ViewModels
 {
-    /// <summary>月历单格：日期元数据 + 可见任务条（≤3，与主列表共享实例）+ 溢出计数。</summary>
+    /// <summary>月历单格：日期元数据 + 可见任务条（容量按格高自适应，与主列表共享实例）+ 溢出计数。</summary>
     public sealed class DayViewModel : ViewModelBase
     {
         private bool _isToday;
@@ -53,16 +53,18 @@ namespace Taskly.ViewModels
             SetProperty(ref _isToday, today);
         }
 
-        internal void UpdateTasks(IReadOnlyList<TodoItemViewModel> all)
+        internal void UpdateTasks(IReadOnlyList<TodoItemViewModel> all, int capNoOverflow, int capWithOverflow)
         {
-            var visible = all.Count <= 3 ? all : all.Take(3).ToList();
+            // 全放得下就不留溢出行；放不下才按「预留溢出行」的容量截断
+            var visibleCount = all.Count <= capNoOverflow ? all.Count : capWithOverflow;
+            var visible = all.Count <= visibleCount ? all : all.Take(visibleCount).ToList();
             // 序列相同则不动集合：纯勾选时格子容器不重建
             if (!SameSequence(Tasks, visible))
             {
                 Tasks.Clear();
                 foreach (var task in visible) Tasks.Add(task);
             }
-            OverflowCount = Math.Max(0, all.Count - 3);
+            OverflowCount = Math.Max(0, all.Count - visibleCount);
         }
 
         private static bool SameSequence(ObservableCollection<TodoItemViewModel> a, IReadOnlyList<TodoItemViewModel> b)
