@@ -67,10 +67,22 @@ namespace Taskly.ViewModels
             set { if (SetProperty(ref _selectedCategory, value)) RefreshView(); }
         }
 
-        public int AllCount => Tasks.Count(t => t.DeletedAt == null);
-        public int ActiveCount => Tasks.Count(t => t.DeletedAt == null && !t.IsCompleted);
-        public int CompletedCount => Tasks.Count(t => t.DeletedAt == null && t.IsCompleted);
+        public int AllCount => CountStatus(0);
+        public int ActiveCount => CountStatus(1);
+        public int CompletedCount => CountStatus(2);
+        /// <summary>回收站只有列表形态且忽略其余筛选，故始终全局。</summary>
         public int TrashCount => Tasks.Count(t => t.DeletedAt != null);
+
+        /// <summary>徽标统计范围：日历视图 = 当前显示月；列表视图 = 全时段（null）。</summary>
+        private DateTime? CountScopeMonth => IsCalendarView && Calendar is not null ? Calendar.MonthFirstDay : null;
+
+        public string CountScopeText => CountScopeMonth is DateTime m
+            ? $"统计范围：{m.Year}年{m.Month}月"
+            : "统计范围：全部时间";
+
+        /// <summary>状态行徽标 = 切换预览：状态换成该行，分类/优先级/搜索/月份保持。</summary>
+        private int CountStatus(int statusIndex)
+            => Tasks.Count(t => MatchesWith(t, statusIndex, SelectedCategory, CountScopeMonth));
         public bool IsEmptyView => !TasksView.Cast<object>().Any();
         public string ThemeToggleText => ThemeService.Current == AppTheme.Light ? "深色模式" : "浅色模式";
 
@@ -80,7 +92,14 @@ namespace Taskly.ViewModels
         public bool IsCalendarView
         {
             get => _isCalendarView;
-            set { if (SetProperty(ref _isCalendarView, value)) OnPropertyChanged(nameof(ViewToggleText)); }
+            set
+            {
+                if (SetProperty(ref _isCalendarView, value))
+                {
+                    OnPropertyChanged(nameof(ViewToggleText));
+                    RefreshView(); // 徽标范围随视图切换：日历=显示月 / 列表=全时段
+                }
+            }
         }
 
         public string ViewToggleText => IsCalendarView ? "列表" : "日历";
@@ -212,6 +231,9 @@ namespace Taskly.ViewModels
             _data.RequestSaveTasks();
             RefreshView();
         }
+
+        /// <summary>日历翻月/回今天：统计范围变化 → 重算徽标与范围提示。</summary>
+        internal void OnCalendarMonthChanged() => RefreshView();
 
         // ---------- 命令 ----------
 
@@ -404,45 +426,46 @@ namespace Taskly.ViewModels
         private void OnFilter(object sender, FilterEventArgs e)
             => e.Accepted = MatchesFilters((TodoItemViewModel)e.Item);
 
-        /// <summary>状态+分类+搜索三重过滤，列表与日历共享。索引 3 = 回收站（仅已删除）。</summary>
+        /// <summary>列表与日历共享的可见集过滤。索引 3 = 回收站（仅已删除，忽略其余筛选）。</summary>
         internal bool MatchesFilters(TodoItemViewModel item)
         {
             if (SelectedFilterIndex == 3) return item.DeletedAt != null;
-            if (item.DeletedAt != null) return false;
-            if (PriorityFilter > 0 && (int)item.Priority != PriorityFilter - 1) return false;
-            if (SelectedFilterIndex == 1 && item.IsCompleted) return false;
-            if (SelectedFilterIndex == 2 && !item.IsCompleted) return false;
+            return MatchesWith(item, SelectedFilterIndex, SelectedCategory, null);
+        }
 
-            var category = SelectedCategory;
-            if (category != null && !category.IsAll)
-            {
-                if (category.IsUncategorized)
-                {
-                    if (item.Model.CategoryId != null) return false;
-                }
-                else if (category.IsParent)
-                {
-                    // 父 = 自身直挂 + 全部子类
-                    var id = item.Model.CategoryId;
-                    var ok = id == category.Id
-                        || (id.HasValue && ChildIds(category.Id!.Value).Contains(id.Value));
-                    if (!ok) return false;
-                }
-                else if (item.Model.CategoryId != category.Id)
-                {
-                    return false;
-                }
-            }
+        /// <summary>联动计数核心：状态/分类可替换为「该行」（切换预览），优先级/搜索取当前值，月份为统计范围。
+        /// 与可见集同源，保证选中行徽标 = 可见数量。</summary>
+        private bool MatchesWith(TodoItemViewModel t, int statusIndex, CategoryViewModel? category, DateTime? month)
+        {
+            if (t.DeletedAt != null) return false;
+            if (statusIndex == 1 && t.IsCompleted) return false;
+            if (statusIndex == 2 && !t.IsCompleted) return false;
+            if (PriorityFilter > 0 && (int)t.Priority != PriorityFilter - 1) return false;
+            if (!InCategoryScope(t, category)) return false;
 
             var search = SearchText.Trim();
             if (search.Length > 0)
             {
-                var match = item.Title.IndexOf(search, StringComparison.OrdinalIgnoreCase) >= 0
-                    || (item.Notes != null && item.Notes.IndexOf(search, StringComparison.OrdinalIgnoreCase) >= 0);
+                var match = t.Title.IndexOf(search, StringComparison.OrdinalIgnoreCase) >= 0
+                    || (t.Notes != null && t.Notes.IndexOf(search, StringComparison.OrdinalIgnoreCase) >= 0);
                 if (!match) return false;
             }
 
+            if (month != null && !t.Model.OccursInMonth(month.Value)) return false;
             return true;
+        }
+
+        private bool InCategoryScope(TodoItemViewModel t, CategoryViewModel? row)
+        {
+            if (row == null || row.IsAll) return true;
+            if (row.IsUncategorized) return t.Model.CategoryId == null;
+            if (row.IsParent)
+            {
+                // 父 = 自身直挂 + 全部子类
+                var id = t.Model.CategoryId;
+                return id == row.Id || (id.HasValue && ChildIds(row.Id!.Value).Contains(id.Value));
+            }
+            return t.Model.CategoryId == row.Id;
         }
 
         /// <summary>延后刷新，避免在绑定回调/勾选 setter 中同步 Refresh 造成重入。</summary>
@@ -459,6 +482,7 @@ namespace Taskly.ViewModels
                 OnPropertyChanged(nameof(ActiveCount));
                 OnPropertyChanged(nameof(CompletedCount));
                 OnPropertyChanged(nameof(TrashCount));
+                OnPropertyChanged(nameof(CountScopeText));
                 OnPropertyChanged(nameof(IsEmptyView));
                 OnPropertyChanged(nameof(IsStatusFiltered));
                 OnPropertyChanged(nameof(IsPriorityFiltered));
@@ -525,23 +549,17 @@ namespace Taskly.ViewModels
             RebuildCategoryViews();
         }
 
+        /// <summary>分类徽标 = 切换预览：分类换成该行，状态/优先级/搜索/月份保持。
+        /// 回收站视图例外：回收站列表忽略筛选，分类徽标显示该分类的回收站条数作参考。</summary>
         private void UpdateCategoryCounts()
         {
+            var month = CountScopeMonth;
+            var trashView = SelectedFilterIndex == 3;
             foreach (var view in CategoryViews)
             {
-                if (view.IsAll)
-                    view.Count = Tasks.Count(t => t.DeletedAt == null && !t.IsCompleted);
-                else if (view.IsUncategorized)
-                    view.Count = Tasks.Count(t => t.DeletedAt == null && !t.IsCompleted && t.Model.CategoryId == null);
-                else if (view.IsParent)
-                {
-                    var ids = ChildIds(view.Id!.Value);
-                    ids.Add(view.Id.Value);
-                    view.Count = Tasks.Count(t => t.DeletedAt == null && !t.IsCompleted
-                        && t.Model.CategoryId.HasValue && ids.Contains(t.Model.CategoryId.Value));
-                }
-                else
-                    view.Count = Tasks.Count(t => t.DeletedAt == null && !t.IsCompleted && t.Model.CategoryId == view.Id);
+                view.Count = trashView
+                    ? Tasks.Count(t => t.DeletedAt != null && InCategoryScope(t, view))
+                    : Tasks.Count(t => MatchesWith(t, SelectedFilterIndex, view, month));
             }
         }
 

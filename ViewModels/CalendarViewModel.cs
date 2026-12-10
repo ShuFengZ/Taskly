@@ -22,6 +22,8 @@ namespace Taskly.ViewModels
         public ObservableCollection<TodoItemViewModel> SelectedDayTasks { get; } = new ObservableCollection<TodoItemViewModel>();
 
         public string MonthTitle => $"{_monthFirstDay.Year}年{_monthFirstDay.Month}月";
+        /// <summary>当前显示月首日：主 VM 徽标统计范围用。</summary>
+        public DateTime MonthFirstDay => _monthFirstDay;
         public DayViewModel? SelectedDay => _selectedDay;
         public DateTime? SelectedDate => _selectedDay?.Date;
         public bool HasSelectedDay => _selectedDay != null;
@@ -115,6 +117,7 @@ namespace Taskly.ViewModels
                 : null;
             SelectDay(target ?? Days.First(d => d.IsCurrentMonth && d.Date.Day == 1));
             Refresh();
+            _owner.OnCalendarMonthChanged();
         }
 
         private void GoToToday()
@@ -125,6 +128,7 @@ namespace Taskly.ViewModels
             BuildMonth();
             SelectDay(Days.First(d => d.Date == today));
             Refresh();
+            _owner.OnCalendarMonthChanged();
         }
 
         private void SelectDay(DayViewModel? day)

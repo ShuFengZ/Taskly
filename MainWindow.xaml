@@ -70,8 +70,13 @@
                     <RowDefinition Height="Auto"/>
                 </Grid.RowDefinitions>
 
-                <TextBlock Grid.Row="0" Text="Taskly" FontSize="16" FontWeight="Bold"
-                           Foreground="{DynamicResource AccentBrush}" Margin="6,2,4,6"/>
+                <StackPanel Grid.Row="0" Margin="6,2,4,6">
+                    <TextBlock Text="Taskly" FontSize="16" FontWeight="Bold"
+                               Foreground="{DynamicResource AccentBrush}"/>
+                    <!-- 徽标口径提示：日历=显示月 / 列表=全时段，解释切换视图时数字跳变 -->
+                    <TextBlock Text="{Binding CountScopeText}" FontSize="11" Margin="0,2,0,0"
+                               Foreground="{DynamicResource SecondaryTextBrush}"/>
+                </StackPanel>
 
                 <!-- 状态：图标 + 名称 + 计数徽标 -->
                 <TextBlock Grid.Row="1" Text="{Binding StatusGroupLabel}" Margin="6,0,4,4">

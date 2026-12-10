@@ -3,7 +3,7 @@ using System.Windows.Media;
 
 namespace Taskly.ViewModels
 {
-    /// <summary>侧栏分类行：全部任务 / 具体分类 / 未分类。Count 为未完成数。</summary>
+    /// <summary>侧栏分类行：全部任务 / 具体分类 / 未分类。Count 为切换预览联动计数（回收站视图 = 该分类回收站条数）。</summary>
     public sealed class CategoryViewModel : ViewModelBase
     {
         private int _count;

@@ -36,5 +36,14 @@ namespace Taskly.Models
 
         public bool SpansMultipleDays()
             => StartDate.HasValue && DueDate.HasValue && StartDate.Value.Date != DueDate.Value.Date;
+
+        /// <summary>是否出现在指定自然月（与日历格子同口径：跨天事件覆盖到的每个月都计；无截止日不出现）。</summary>
+        public bool OccursInMonth(DateTime monthStart)
+        {
+            if (!DueDate.HasValue) return false;
+            var monthEnd = monthStart.AddMonths(1);
+            var from = (StartDate ?? DueDate).Value.Date;
+            return from < monthEnd && DueDate.Value.Date >= monthStart;
+        }
     }
 }
