@@ -687,6 +687,11 @@
                     <ListBox.ItemTemplate>
                         <DataTemplate>
                             <Border Style="{StaticResource TaskCardBorderStyle}" Padding="10,8">
+                                <Border.InputBindings>
+                                    <MouseBinding MouseAction="LeftDoubleClick"
+                                                  Command="{Binding DataContext.EditTaskCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                  CommandParameter="{Binding}"/>
+                                </Border.InputBindings>
                                 <Grid>
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="Auto"/>
@@ -1072,7 +1077,25 @@
                                         <TextBlock Grid.Row="2" FontSize="10.5" Margin="1,1,0,0"
                                                    Text="{Binding OverflowCount, StringFormat=+{0} 更多}"
                                                    Foreground="{DynamicResource AccentBrush}"
-                                                   Visibility="{Binding HasOverflow, Converter={StaticResource BoolToVis}}"/>
+                                                   Visibility="{Binding HasOverflow, Converter={StaticResource BoolToVis}}"
+                                                   Cursor="Hand" ToolTip="查看当天全部任务"
+                                                   AutomationProperties.Name="查看当天全部任务"
+                                                   AutomationProperties.AutomationId="DayOverflow">
+                                            <TextBlock.InputBindings>
+                                                <MouseBinding MouseAction="LeftClick"
+                                                              Command="{Binding DataContext.Calendar.SelectDayCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                              CommandParameter="{Binding}"/>
+                                            </TextBlock.InputBindings>
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock">
+                                                    <Style.Triggers>
+                                                        <Trigger Property="IsMouseOver" Value="True">
+                                                            <Setter Property="TextDecorations" Value="Underline"/>
+                                                        </Trigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
                                     </Grid>
                                 </Border>
                             </DataTemplate>
