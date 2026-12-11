@@ -16,6 +16,26 @@
         <conv:DayCellTimeConverter x:Key="DayCellTime"/>
         <conv:InverseBoolConverter x:Key="InverseBool"/>
         <BooleanToVisibilityConverter x:Key="BoolToVis"/>
+        <!-- 任务卡片（列表/回收站/四象限共用）：悬停=浅底+边框提亮；单击选中=主题蓝描边+浅底常驻（点另一张转移、点空白取消）。
+             Background/BorderBrush 默认值须写在 Style 里：本地值会压过触发器 -->
+        <Style x:Key="TaskCardBorderStyle" TargetType="Border">
+            <Setter Property="Background" Value="{DynamicResource CardBackgroundBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource DividerBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="6"/>
+            <EventSetter Event="PreviewMouseLeftButtonDown" Handler="OnTaskCardMouseDown"/>
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource HoverBrush}"/>
+                    <Setter Property="BorderBrush" Value="{DynamicResource ControlBorderBrush}"/>
+                </Trigger>
+                <!-- 置于悬停触发器之后：选中态压过悬停色 -->
+                <DataTrigger Binding="{Binding IsSelectedCard}" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource SelectedBrush}"/>
+                    <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
         <!-- 悬停浮全信息：完整标题 + 时间区间 + 分类 + 备注首行 -->
         <DataTemplate x:Key="TaskTip">
             <StackPanel>
@@ -592,7 +612,7 @@
                             Command="{Binding ListNextMonthCommand}" ToolTip="下个月（全部月份态下点它=回到下月并锁月）"
                             AutomationProperties.Name="下个月" AutomationProperties.AutomationId="MonthNavNext"/>
                     <!-- 当月/全部 合并为一个下拉按钮：恒显示「全部」，菜单两项（当前月份/全部月份）带当前态勾选 -->
-                    <ToggleButton x:Name="MonthMenuToggle" Content="全部" Padding="10,4" Margin="8,0,0,0"
+                    <ToggleButton x:Name="MonthMenuToggle" Content="{Binding MonthMenuButtonText}" Padding="10,4" Margin="8,0,0,0"
                                   Click="OnMonthMenuToggleClick"
                                   ToolTip="月份范围：当前月份或全部月份" AutomationProperties.Name="月份范围"
                                   AutomationProperties.AutomationId="MonthNavMenu"
@@ -666,8 +686,7 @@
                          ScrollViewer.HorizontalScrollBarVisibility="Disabled" Padding="0,0,4,0">
                     <ListBox.ItemTemplate>
                         <DataTemplate>
-                            <Border Background="{DynamicResource CardBackgroundBrush}" CornerRadius="6"
-                                    BorderBrush="{DynamicResource DividerBrush}" BorderThickness="1" Padding="10,8">
+                            <Border Style="{StaticResource TaskCardBorderStyle}" Padding="10,8">
                                 <Grid>
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="Auto"/>
@@ -795,8 +814,7 @@
                              ScrollViewer.HorizontalScrollBarVisibility="Disabled" Padding="0,0,4,0">
                         <ListBox.ItemTemplate>
                             <DataTemplate>
-                                <Border Background="{DynamicResource CardBackgroundBrush}" CornerRadius="6"
-                                        BorderBrush="{DynamicResource DividerBrush}" BorderThickness="1" Padding="10,8">
+                                <Border Style="{StaticResource TaskCardBorderStyle}" Padding="10,8">
                                     <Grid>
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="*"/>
@@ -1221,8 +1239,7 @@
                 <Grid.Resources>
                     <!-- 卡片模板：四格共用；左双击编辑，勾选/删除与列表同命令 -->
                     <DataTemplate x:Key="QuadrantCardTemplate">
-                        <Border Background="{DynamicResource CardBackgroundBrush}" CornerRadius="6"
-                                BorderBrush="{DynamicResource DividerBrush}" BorderThickness="1"
+                        <Border Style="{StaticResource TaskCardBorderStyle}"
                                 Padding="8,6" Margin="0,0,0,5"
                                 AutomationProperties.Name="{Binding Title}">
                             <Border.InputBindings>

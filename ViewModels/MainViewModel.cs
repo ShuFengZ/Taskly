@@ -90,6 +90,10 @@ namespace Taskly.ViewModels
             ? $"{m.Year}年{m.Month}月"
             : "XXXX年XX月";
 
+        /// <summary>月份范围按钮文案 = 当前态：全部月份 / 当前月份 / 指定月份（‹ › 锁在非当前月）。</summary>
+        public string MonthMenuButtonText => _listMonth == null ? "全部月份"
+            : IsCurrentMonthSelected ? "当前月份" : "指定月份";
+
         /// <summary>是否处于按月筛选态（控制「全部」按钮显隐；「当前月份」恒留作重新锁月入口）。</summary>
         public bool IsMonthNavActive => _listMonth != null;
 
@@ -129,6 +133,7 @@ namespace Taskly.ViewModels
             OnPropertyChanged(nameof(IsMonthNavActive));
             OnPropertyChanged(nameof(IsMonthFilterOn));
             OnPropertyChanged(nameof(IsCurrentMonthSelected));
+            OnPropertyChanged(nameof(MonthMenuButtonText));
             RefreshView();
         }
 
@@ -140,6 +145,19 @@ namespace Taskly.ViewModels
 
         public CalendarViewModel Calendar { get; }
         public QuadrantViewModel Quadrant { get; }
+
+        /// <summary>当前选中的任务卡片（单击卡片 body）：高亮常驻、点另一张转移、点空白取消；不持久化。</summary>
+        private TodoItemViewModel? _selectedCard;
+        internal TodoItemViewModel? SelectedCard => _selectedCard;
+
+        internal void SelectCard(TodoItemViewModel? card)
+        {
+            if (ReferenceEquals(_selectedCard, card)) return;
+            var old = _selectedCard;
+            _selectedCard = card;
+            old?.RaiseIsSelectedCard();
+            card?.RaiseIsSelectedCard();
+        }
 
         /// <summary>主视图：0=列表 1=日历 2=四象限。持久化；旧 IsCalendarView=true 迁移为 1。</summary>
         private int _viewMode;

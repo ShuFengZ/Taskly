@@ -60,5 +60,32 @@ namespace Taskly
                 e.Handled = true;
             }
         }
+
+        /// <summary>单击任务卡片 body = 选中（高亮常驻，松开不恢复）；点另一张转移、点空白取消（见 OnPreviewMouseLeftButtonDown）。
+        /// 点在勾选框/编辑/删除等交互子控件上不改变选中（它们自己有反馈）；双击的第二下跳过（第一下已选中）。</summary>
+        private void OnTaskCardMouseDown(object sender, MouseButtonEventArgs e)
+        {
+            if (e.ClickCount != 1 || sender is not Border card) return;
+            var source = e.OriginalSource as DependencyObject;
+            while (source != null && source != card)
+            {
+                if (source is System.Windows.Controls.Primitives.ButtonBase) return;
+                source = System.Windows.Media.VisualTreeHelper.GetParent(source);
+            }
+            if (DataContext is MainViewModel vm) vm.SelectCard(card.DataContext as TodoItemViewModel);
+        }
+
+        /// <summary>点空白（任何任务卡片之外）取消选中；卡片内的点击交给 OnTaskCardMouseDown 选中/转移。</summary>
+        protected override void OnPreviewMouseLeftButtonDown(MouseButtonEventArgs e)
+        {
+            base.OnPreviewMouseLeftButtonDown(e);
+            var source = e.OriginalSource as DependencyObject;
+            while (source != null)
+            {
+                if (source is Border b && b.DataContext is TodoItemViewModel) return;
+                source = System.Windows.Media.VisualTreeHelper.GetParent(source);
+            }
+            if (DataContext is MainViewModel vm) vm.SelectCard(null);
+        }
     }
 }

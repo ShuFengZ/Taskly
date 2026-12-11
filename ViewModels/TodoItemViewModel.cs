@@ -168,5 +168,10 @@ namespace Taskly.ViewModels
 
         /// <summary>编辑对话框回填模型后刷新整行绑定。</summary>
         public void RefreshFromModel() => RaiseAllPropertiesChanged();
+
+        /// <summary>是否当前选中的卡片（单击卡片 body 的常驻高亮，选中态由主 VM 持有）。</summary>
+        public bool IsSelectedCard => ReferenceEquals(_owner.SelectedCard, this);
+
+        internal void RaiseIsSelectedCard() => OnPropertyChanged(nameof(IsSelectedCard));
     }
 }
