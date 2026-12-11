@@ -441,6 +441,7 @@
                 <Button Grid.Column="1" Content="＋ 新建" Style="{StaticResource AccentButtonStyle}"
                         Command="{Binding NewTaskCommand}" Margin="0,0,8,0"/>
                 <TextBox Grid.Column="2" Tag="搜索标题或备注" Margin="0,0,8,0"
+                         AutomationProperties.AutomationId="SearchBox"
                          Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"/>
                 <!-- 视图三态分段：列表/日历/四象限 + 当前项高亮，一眼可见可切换（同侧栏优先级分段语言） -->
                 <Border Grid.Column="3" Background="{DynamicResource HoverBrush}" CornerRadius="7" Padding="2" Margin="0,0,8,0">
