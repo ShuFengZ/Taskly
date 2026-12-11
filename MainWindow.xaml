@@ -692,24 +692,36 @@
                                 CornerRadius="6" Padding="0,4" Margin="0,2,8,8" MinWidth="150">
                             <StackPanel>
                                 <RadioButton Style="{StaticResource MonthMenuItemStyle}"
-                                             Content="当前月份" AutomationProperties.AutomationId="MonthMenuItemCurrent"
+                                             AutomationProperties.AutomationId="MonthMenuItemCurrent"
                                              IsChecked="{Binding IsCurrentMonthSelected, Mode=OneWay}"
                                              Click="OnMonthMenuItemClick"
-                                             Command="{Binding MonthMenuCommand}" CommandParameter="month"/>
+                                             Command="{Binding MonthMenuCommand}" CommandParameter="month">
+                                    <StackPanel Orientation="Horizontal">
+                                        <Path Style="{StaticResource MonthMenuIconStyle}"
+                                              Data="M 2.5,4 H 13.5 V 13.5 H 2.5 Z M 2.5,6.8 H 13.5 M 5.2,2.5 V 5 M 9.8,2.5 V 5"/>
+                                        <TextBlock Text="当前月份" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                </RadioButton>
                                 <RadioButton Style="{StaticResource MonthMenuItemStyle}"
-                                             Content="全部月份" AutomationProperties.AutomationId="MonthMenuItemAll"
+                                             AutomationProperties.AutomationId="MonthMenuItemAll"
                                              IsChecked="{Binding IsAllMonthsScope, Mode=OneWay}"
                                              Click="OnMonthMenuItemClick"
-                                             Command="{Binding MonthMenuCommand}" CommandParameter="clear"/>
+                                             Command="{Binding MonthMenuCommand}" CommandParameter="clear">
+                                    <StackPanel Orientation="Horizontal">
+                                        <Path Style="{StaticResource MonthMenuIconStyle}"
+                                              Data="M 4.5,2.5 H 13.5 V 11.5 M 2.5,4.5 H 11.5 V 13.5 H 2.5 Z"/>
+                                        <TextBlock Text="全部月份" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                </RadioButton>
                                 <RadioButton Style="{StaticResource MonthMenuItemStyle}"
                                              AutomationProperties.AutomationId="MonthMenuItemToday"
                                              IsChecked="{Binding IsTodayScope, Mode=OneWay}"
                                              Click="OnMonthMenuItemClick"
                                              Command="{Binding MonthMenuCommand}" CommandParameter="today">
                                     <StackPanel Orientation="Horizontal">
-                                        <TextBlock Text="今天"/>
-                                        <TextBlock Text="{Binding TodayCount, StringFormat=（{0}）}" Margin="4,0,0,0"
-                                                   Foreground="{DynamicResource SecondaryTextBrush}"/>
+                                        <Path Style="{StaticResource MonthMenuIconStyle}"
+                                              Data="M 2.5,4 H 13.5 V 13.5 H 2.5 Z M 2.5,6.8 H 13.5 M 5.2,2.5 V 5 M 9.8,2.5 V 5 M 8,10.2 H 8.1"/>
+                                        <TextBlock Text="今天的事" VerticalAlignment="Center"/>
                                     </StackPanel>
                                 </RadioButton>
                             </StackPanel>

@@ -86,7 +86,6 @@ namespace Taskly.ViewModels
         public int AllCount => CountStatus(0);
         public int ActiveCount => CountStatus(1);
         public int CompletedCount => CountStatus(2);
-        public int TodayCount => Tasks.Count(t => MatchesWith(t, SelectedFilterIndex, SelectedCategory, CountScopeMonth, true));
         /// <summary>回收站只有列表形态且忽略其余筛选，故始终全局。</summary>
         public int TrashCount => Tasks.Count(t => t.DeletedAt != null);
 
@@ -112,8 +111,8 @@ namespace Taskly.ViewModels
             ? $"{m.Year}年{m.Month}月"
             : "XXXX年XX月";
 
-        /// <summary>月份范围按钮文案 = 当前态：今天 / 全部月份 / 当前月份 / 指定月份（‹ › 锁在非当前月）。</summary>
-        public string MonthMenuButtonText => _todayScope ? "今天"
+        /// <summary>月份范围按钮文案 = 当前态：今天的事 / 全部月份 / 当前月份 / 指定月份（‹ › 锁在非当前月）。</summary>
+        public string MonthMenuButtonText => _todayScope ? "今天的事"
             : _listMonth == null ? "全部月份"
             : IsCurrentMonthSelected ? "当前月份" : "指定月份";
 
@@ -707,7 +706,6 @@ namespace Taskly.ViewModels
                 OnPropertyChanged(nameof(AllCount));
                 OnPropertyChanged(nameof(ActiveCount));
                 OnPropertyChanged(nameof(CompletedCount));
-                OnPropertyChanged(nameof(TodayCount));
                 OnPropertyChanged(nameof(TrashCount));
                 OnPropertyChanged(nameof(CountScopeText));
                 OnPropertyChanged(nameof(IsEmptyView));
