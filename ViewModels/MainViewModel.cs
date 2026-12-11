@@ -32,8 +32,23 @@ namespace Taskly.ViewModels
         public string QuickAddText
         {
             get => _quickAddText;
-            set => SetProperty(ref _quickAddText, value);
+            set
+            {
+                if (SetProperty(ref _quickAddText, value))
+                {
+                    // 实时预览：识别出日期/时间才显示，回车前可见防误剥
+                    var preview = QuickAddInput.Parse(value, DateTime.Now).Preview;
+                    if (preview != _quickAddPreview)
+                    {
+                        _quickAddPreview = preview;
+                        OnPropertyChanged(nameof(QuickAddPreview));
+                    }
+                }
+            }
         }
+
+        private string _quickAddPreview = string.Empty;
+        public string QuickAddPreview => _quickAddPreview;
 
         public string SearchText
         {
@@ -71,27 +86,35 @@ namespace Taskly.ViewModels
         public int AllCount => CountStatus(0);
         public int ActiveCount => CountStatus(1);
         public int CompletedCount => CountStatus(2);
+        public int TodayCount => Tasks.Count(t => MatchesWith(t, SelectedFilterIndex, SelectedCategory, CountScopeMonth, true));
         /// <summary>回收站只有列表形态且忽略其余筛选，故始终全局。</summary>
         public int TrashCount => Tasks.Count(t => t.DeletedAt != null);
 
         /// <summary>徽标统计范围按当前视图：日历=显示月；列表/四象限=月份筛选（null=全部月份）。</summary>
         private DateTime? CountScopeMonth => IsCalendarView ? Calendar?.MonthFirstDay : ListMonthFilter;
 
-        public string CountScopeText => CountScopeMonth is DateTime m
-            ? $"统计范围：{m.Year}年{m.Month}月"
-            : "统计范围：全部月份";
+        public string CountScopeText => _todayScope
+            ? "统计范围：今天"
+            : CountScopeMonth is DateTime m
+                ? $"统计范围：{m.Year}年{m.Month}月"
+                : "统计范围：全部月份";
 
         /// <summary>列表/四象限的月份筛选（null=全部月份），与日历显示月各自独立；默认当月，不持久化。</summary>
         private DateTime? _listMonth;
         private DateTime? ListMonthFilter => _listMonth;
+
+        /// <summary>今天态：时间范围维度（月份菜单第三档），与状态/分类/搜索叠加、绕过月份筛选；不持久化。</summary>
+        private bool _todayScope;
+        public bool IsTodayScope => _todayScope;
 
         /// <summary>月份导航标题：筛选月为「XXXX年XX月」，全部月份态为字面掩码「XXXX年XX月」（任意月）。</summary>
         public string MonthNavTitleText => _listMonth is DateTime m
             ? $"{m.Year}年{m.Month}月"
             : "XXXX年XX月";
 
-        /// <summary>月份范围按钮文案 = 当前态：全部月份 / 当前月份 / 指定月份（‹ › 锁在非当前月）。</summary>
-        public string MonthMenuButtonText => _listMonth == null ? "全部月份"
+        /// <summary>月份范围按钮文案 = 当前态：今天 / 全部月份 / 当前月份 / 指定月份（‹ › 锁在非当前月）。</summary>
+        public string MonthMenuButtonText => _todayScope ? "今天"
+            : _listMonth == null ? "全部月份"
             : IsCurrentMonthSelected ? "当前月份" : "指定月份";
 
         /// <summary>是否处于按月筛选态（控制「全部」按钮显隐；「当前月份」恒留作重新锁月入口）。</summary>
@@ -101,22 +124,22 @@ namespace Taskly.ViewModels
         public ICommand ListNextMonthCommand { get; }
         public ICommand ListCurrentMonthCommand { get; }
         public ICommand ClearMonthFilterCommand { get; }
-        /// <summary>月份下拉菜单：参数 "month"=锁回当前月份，"clear"=全部月份。</summary>
+        /// <summary>月份下拉菜单：参数 "month"=锁回当前月份，"clear"=全部月份，"today"=今天态。</summary>
         public ICommand MonthMenuCommand { get; }
 
-        /// <summary>月份筛选是否开启（下拉菜单里「全部月份」项打点标记）。</summary>
-        public bool IsMonthFilterOn => _listMonth != null;
-
-        /// <summary>下拉菜单里「当前月份」项是否为当前选中（月份筛选锁在当月时打点）。</summary>
+        /// <summary>下拉菜单里「当前月份」项是否为当前选中（月份筛选锁在当月时打点；今天态不打点）。</summary>
         public bool IsCurrentMonthSelected
         {
             get
             {
-                if (_listMonth == null) return false;
+                if (_todayScope || _listMonth == null) return false;
                 var today = DateTime.Today;
                 return _listMonth.Value.Year == today.Year && _listMonth.Value.Month == today.Month;
             }
         }
+
+        /// <summary>下拉菜单里「全部月份」项是否为当前选中（非今天态且未锁月）。</summary>
+        public bool IsAllMonthsScope => !_todayScope && _listMonth == null;
 
         private void ShiftListMonth(int delta)
         {
@@ -131,15 +154,25 @@ namespace Taskly.ViewModels
         {
             OnPropertyChanged(nameof(MonthNavTitleText));
             OnPropertyChanged(nameof(IsMonthNavActive));
-            OnPropertyChanged(nameof(IsMonthFilterOn));
             OnPropertyChanged(nameof(IsCurrentMonthSelected));
             OnPropertyChanged(nameof(MonthMenuButtonText));
+            OnPropertyChanged(nameof(IsTodayScope));
+            OnPropertyChanged(nameof(IsAllMonthsScope));
             RefreshView();
+        }
+
+        /// <summary>退出今天态回当前月份（进日历视图 / 新任务不属今天时）。</summary>
+        private void ExitTodayToCurrentMonth()
+        {
+            _todayScope = false;
+            var today = DateTime.Today;
+            _listMonth = new DateTime(today.Year, today.Month, 1);
+            RaiseMonthFilterChanged();
         }
 
         /// <summary>状态行徽标 = 切换预览：状态换成该行，分类/优先级/搜索/月份保持。</summary>
         private int CountStatus(int statusIndex)
-            => Tasks.Count(t => MatchesWith(t, statusIndex, SelectedCategory, CountScopeMonth));
+            => Tasks.Count(t => MatchesWith(t, statusIndex, SelectedCategory, CountScopeMonth, _todayScope));
         public bool IsEmptyView => !TasksView.Cast<object>().Any();
         public bool IsDarkTheme => ThemeService.Current == AppTheme.Dark;
 
@@ -229,7 +262,12 @@ namespace Taskly.ViewModels
         };
 
         public string CategoryGroupLabel => IsCategoryFiltered ? "分类 · " + SelectedCategory!.Name : "分类";
-        public string StatusChipText => SelectedFilterIndex == 1 ? "状态: 未完成" : "状态: 已完成";
+        public string StatusChipText => SelectedFilterIndex switch
+        {
+            1 => "状态: 未完成",
+            2 => "状态: 已完成",
+            _ => "状态"
+        };
         public string PriorityChipText => PriorityFilter switch { 1 => "优先级: 高", 2 => "优先级: 中", 3 => "优先级: 低", _ => "优先级: 无" };
         public string CategoryChipText => "分类: " + (SelectedCategory?.Name ?? string.Empty);
 
@@ -299,18 +337,25 @@ namespace Taskly.ViewModels
             ListNextMonthCommand = new RelayCommand(_ => ShiftListMonth(1));
             ListCurrentMonthCommand = new RelayCommand(_ =>
             {
+                _todayScope = false;
                 var today = DateTime.Today;
                 _listMonth = new DateTime(today.Year, today.Month, 1);
                 RaiseMonthFilterChanged();
             });
             ClearMonthFilterCommand = new RelayCommand(_ =>
             {
+                _todayScope = false;
                 _listMonth = null;
                 RaiseMonthFilterChanged();
             });
             MonthMenuCommand = new RelayCommand(p =>
             {
-                if (p as string == "month") ListCurrentMonthCommand.Execute(null);
+                if (p as string == "today")
+                {
+                    _todayScope = true;
+                    RaiseMonthFilterChanged();
+                }
+                else if (p as string == "month") ListCurrentMonthCommand.Execute(null);
                 else ClearMonthFilterCommand.Execute(null);
             });
             ClearStatusFilterCommand = new RelayCommand(_ => SelectedFilterIndex = 0);
@@ -359,6 +404,18 @@ namespace Taskly.ViewModels
             RefreshView();
         }
 
+        /// <summary>重复任务完成：延后生成下一次（勾选 setter 运行在绑定回调内，同步碰 Tasks 会重入，仿 RefreshView）。
+        /// 闭包内复查完成态与成员资格（同帧取消勾选/彻底删除则不生成）；不跳月。</summary>
+        internal void OnTaskCompleted(TodoItemViewModel vm)
+        {
+            Application.Current?.Dispatcher.BeginInvoke(new Action(() =>
+            {
+                if (!vm.Model.IsCompleted || !Tasks.Contains(vm)) return;
+                var next = vm.Model.NextOccurrence();
+                if (next != null) AddTask(next, jumpMonth: false);
+            }));
+        }
+
         /// <summary>日历翻月/回今天：统计范围变化 → 重算徽标与范围提示。</summary>
         internal void OnCalendarMonthChanged() => RefreshView();
 
@@ -368,10 +425,20 @@ namespace Taskly.ViewModels
         {
             var title = QuickAddText.Trim();
             if (title.Length == 0) return;
-            AddTask(new TodoItem { Title = title, CategoryId = CurrentCategoryFilterId() });
+            // 回车时重新解析（防跨午夜缓存过期）；剥空标题回退原文
+            var parsed = QuickAddInput.Parse(QuickAddText, DateTime.Now);
+            var item = new TodoItem
+            {
+                Title = parsed.Title.Length > 0 ? parsed.Title : title,
+                DueDate = parsed.DueDate,
+                StartDate = parsed.StartDate,
+                CategoryId = CurrentCategoryFilterId()
+            };
+            AddTask(item);
             QuickAddText = string.Empty;
-            // 当前在"已完成/回收站"筛选时跳回全部，否则新任务不可见
+            // 当前在"已完成/回收站"筛选时跳回全部，否则新任务不可见；今天态下新任务不属今天则回当前月份
             if (SelectedFilterIndex == 2 || SelectedFilterIndex == 3) SelectedFilterIndex = 0;
+            if (_todayScope && !IsTodayRelevant(item)) ExitTodayToCurrentMonth();
         }
 
         private void NewTask() => NewTaskCore(null);
@@ -392,15 +459,18 @@ namespace Taskly.ViewModels
             };
             if (dialog.ShowDialog() == true && dialog.Result != null)
             {
-                AddTask(dialog.Result);
+                var added = dialog.Result;
+                AddTask(added);
                 if (SelectedFilterIndex == 2 || SelectedFilterIndex == 3) SelectedFilterIndex = 0;
+                if (_todayScope && !IsTodayRelevant(added)) ExitTodayToCurrentMonth();
             }
         }
 
-        /// <summary>分段直选：点当前项无操作；回收站视图点日历/四象限先退出回收站。</summary>
+        /// <summary>分段直选：点当前项无操作；回收站视图点日历/四象限先退出回收站；今天态进日历回当前月份。</summary>
         private void SetView(int mode)
         {
             if (mode != 0 && SelectedFilterIndex == 3) SelectedFilterIndex = 0;
+            if (mode == 1 && _todayScope) ExitTodayToCurrentMonth();
             if (ViewMode == mode) return;
             ViewMode = mode;
             Calendar.Refresh();
@@ -425,6 +495,7 @@ namespace Taskly.ViewModels
             vm.Model.CategoryId = result.CategoryId;
             vm.Model.DueDate = result.DueDate;
             vm.Model.StartDate = result.StartDate;
+            vm.Model.Recurrence = result.Recurrence;
             // 截止/开始变化后允许重新提醒
             if (dueChanged || startChanged) vm.Model.ReminderSent = false;
             vm.RefreshFromModel();
@@ -541,12 +612,13 @@ namespace Taskly.ViewModels
 
         // ---------- 视图 ----------
 
-        private void AddTask(TodoItem item)
+        private void AddTask(TodoItem item, bool jumpMonth = true)
         {
             _data.Tasks.Add(item);
             Tasks.Add(new TodoItemViewModel(item, this));
-            // 按月筛选时新建任务归属在筛选月之外：跳到该月，避免任务“凭空消失”（全部月份态无需跳）
-            if (_listMonth.HasValue && item.DueDate.HasValue && !item.OccursInMonth(_listMonth.Value))
+            // 按月筛选时新建任务归属在筛选月之外：跳到该月，避免任务“凭空消失”（全部月份态无需跳）；
+            // 自动生成的下一次不跳月（jumpMonth=false），完成勾选不拽视图
+            if (jumpMonth && _listMonth.HasValue && item.DueDate.HasValue && !item.OccursInMonth(_listMonth.Value))
             {
                 _listMonth = new DateTime(item.DueDate.Value.Year, item.DueDate.Value.Month, 1);
                 RaiseMonthFilterChanged();
@@ -568,16 +640,17 @@ namespace Taskly.ViewModels
         internal bool MatchesFilters(TodoItemViewModel item)
         {
             if (SelectedFilterIndex == 3) return item.DeletedAt != null;
-            return MatchesWith(item, SelectedFilterIndex, SelectedCategory, CountScopeMonth);
+            return MatchesWith(item, SelectedFilterIndex, SelectedCategory, CountScopeMonth, _todayScope);
         }
 
         /// <summary>联动计数核心：状态/分类可替换为「该行」（切换预览），优先级/搜索取当前值，月份为统计范围。
-        /// 与可见集同源，保证选中行徽标 = 可见数量。</summary>
-        private bool MatchesWith(TodoItemViewModel t, int statusIndex, CategoryViewModel? category, DateTime? month)
+        /// 与可见集同源，保证选中行徽标 = 可见数量。todayOnly=今天态：叠加今天口径、绕过月份。</summary>
+        private bool MatchesWith(TodoItemViewModel t, int statusIndex, CategoryViewModel? category, DateTime? month, bool todayOnly)
         {
             if (t.DeletedAt != null) return false;
             if (statusIndex == 1 && t.IsCompleted) return false;
             if (statusIndex == 2 && !t.IsCompleted) return false;
+            if (todayOnly && !IsTodayRelevant(t.Model)) return false;
             if (PriorityFilter > 0 && (int)t.Priority != PriorityFilter - 1) return false;
             if (!InCategoryScope(t, category)) return false;
 
@@ -589,9 +662,15 @@ namespace Taskly.ViewModels
                 if (!match) return false;
             }
 
-            if (month != null && !MonthMatches(t, month.Value)) return false;
+            // 今天口径绕过月份筛选（可见集与徽标同豁免）
+            if (month != null && !todayOnly && !MonthMatches(t, month.Value)) return false;
             return true;
         }
+
+        /// <summary>今天口径：今天到期 / 跨天覆盖今天 / 过期未完成；已完成过期不复活，无截止日不入。</summary>
+        private static bool IsTodayRelevant(TodoItem t)
+            => t.DueDate.HasValue
+                && (t.OccursOnDay(DateTime.Today) || (!t.IsCompleted && t.DueDate.Value < DateTime.Now));
 
         /// <summary>月份归属：有截止日按日历同口径（跨天事件覆盖月都计）；
         /// 无截止任务不归月——列表/四象限恒显示（待办池），日历格子本就不显示故排除。</summary>
@@ -628,6 +707,7 @@ namespace Taskly.ViewModels
                 OnPropertyChanged(nameof(AllCount));
                 OnPropertyChanged(nameof(ActiveCount));
                 OnPropertyChanged(nameof(CompletedCount));
+                OnPropertyChanged(nameof(TodayCount));
                 OnPropertyChanged(nameof(TrashCount));
                 OnPropertyChanged(nameof(CountScopeText));
                 OnPropertyChanged(nameof(IsEmptyView));
@@ -706,7 +786,7 @@ namespace Taskly.ViewModels
             {
                 view.Count = trashView
                     ? Tasks.Count(t => t.DeletedAt != null && InCategoryScope(t, view))
-                    : Tasks.Count(t => MatchesWith(t, SelectedFilterIndex, view, month));
+                    : Tasks.Count(t => MatchesWith(t, SelectedFilterIndex, view, month, _todayScope));
             }
         }
 

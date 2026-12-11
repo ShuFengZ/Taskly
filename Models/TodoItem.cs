@@ -11,6 +11,16 @@ namespace Taskly.Models
         None = 3
     }
 
+    /// <summary>重复规则，数值序即编辑对话框下拉序（不重复在前）。</summary>
+    public enum TodoRecurrence
+    {
+        None = 0,
+        Daily = 1,
+        Weekly = 2,
+        Monthly = 3,
+        Weekdays = 4
+    }
+
     public class TodoItem
     {
         public Guid Id { get; set; } = Guid.NewGuid();
@@ -29,6 +39,8 @@ namespace Taskly.Models
         public bool ReminderSent { get; set; }
         /// <summary>软删除时间：非 null 即在回收站；还原置 null。</summary>
         public DateTime? DeletedAt { get; set; }
+        /// <summary>重复规则：完成时自动生成下一次（NextOccurrence）；None=不重复。</summary>
+        public TodoRecurrence Recurrence { get; set; } = TodoRecurrence.None;
 
         public TodoItem Clone() => (TodoItem)MemberwiseClone();
 
@@ -45,6 +57,45 @@ namespace Taskly.Models
             var monthEnd = monthStart.AddMonths(1);
             var from = (StartDate ?? DueDate).Value.Date;
             return from < monthEnd && DueDate.Value.Date >= monthStart;
+        }
+
+        /// <summary>是否出现在指定自然日（日历格子同口径：跨天事件覆盖到的每天都计；无截止日不出现）。</summary>
+        public bool OccursOnDay(DateTime day)
+        {
+            if (!DueDate.HasValue) return false;
+            var from = (StartDate ?? DueDate).Value.Date;
+            return from <= day && day <= DueDate.Value.Date;
+        }
+
+        /// <summary>完成时的下一次 occurrence：按规则平移截止/开始（保时刻与跨度）；不重复或无截止日返回 null。
+        /// 每月用 AddMonths 内置夹紧（1/31→2/28）；工作日跳过周六日（周五→周一）。</summary>
+        public TodoItem? NextOccurrence()
+        {
+            if (Recurrence == TodoRecurrence.None || !DueDate.HasValue) return null;
+            var due = DueDate.Value;
+            DateTime next;
+            switch (Recurrence)
+            {
+                case TodoRecurrence.Daily: next = due.AddDays(1); break;
+                case TodoRecurrence.Weekly: next = due.AddDays(7); break;
+                case TodoRecurrence.Monthly: next = due.AddMonths(1); break;
+                default:
+                    next = due.AddDays(1);
+                    while (next.DayOfWeek == DayOfWeek.Saturday || next.DayOfWeek == DayOfWeek.Sunday)
+                        next = next.AddDays(1);
+                    break;
+            }
+            var delta = next - due;
+            var clone = Clone();
+            clone.Id = Guid.NewGuid();
+            clone.CreatedAt = DateTime.Now;
+            clone.IsCompleted = false;
+            clone.CompletedAt = null;
+            clone.ReminderSent = false;
+            clone.DeletedAt = null;
+            clone.DueDate = next;
+            clone.StartDate = StartDate?.Add(delta);
+            return clone;
         }
     }
 }

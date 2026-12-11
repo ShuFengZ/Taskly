@@ -28,6 +28,9 @@ namespace Taskly.Views
             PriorityBox.ItemsSource = new[] { "高", "中", "低", "无" };
             PriorityBox.SelectedIndex = (int)task.Priority;
 
+            RecurrenceBox.ItemsSource = new[] { "不重复", "每天", "每周", "每月", "工作日" };
+            RecurrenceBox.SelectedIndex = Math.Max(0, (int)task.Recurrence);
+
             // 可挂分类 = 无子分类者 + 叶子；有子分类的一级插入不可选分组标题行；按一级配色防误选（与侧栏色点共用调色板）
             var options = new List<CategoryOption>
             {
@@ -102,6 +105,7 @@ namespace Taskly.Views
             {
                 PriorityBox.ItemContainerStyle = (Style)FindResource("ComboBoxItemDarkStyle");
                 CategoryBox.ItemContainerStyle = (Style)FindResource("ComboBoxItemDarkStyle");
+                RecurrenceBox.ItemContainerStyle = (Style)FindResource("ComboBoxItemDarkStyle");
             }
             DueDatePicker.CalendarOpened += (s, e) => Dispatcher.BeginInvoke(new Action(() => StylePopupCalendar(DueDatePicker)));
             StartDatePicker.CalendarOpened += (s, e) => Dispatcher.BeginInvoke(new Action(() => StylePopupCalendar(StartDatePicker)));
@@ -180,6 +184,13 @@ namespace Taskly.Views
                 due = DueDatePicker.SelectedDate.Value.Date + time;
             }
 
+            // 重复规则需要锚点日期才能推算下一次
+            if (RecurrenceBox.SelectedIndex > 0 && !due.HasValue)
+            {
+                ShowError("重复任务需要设置截止日期");
+                return;
+            }
+
             DateTime? start = null;
             if (StartDatePicker.SelectedDate.HasValue)
             {
@@ -209,6 +220,7 @@ namespace Taskly.Views
             _task.CategoryId = (CategoryBox.SelectedItem as CategoryOption)?.Id;
             _task.DueDate = due;
             _task.StartDate = start;
+            _task.Recurrence = (TodoRecurrence)Math.Max(0, RecurrenceBox.SelectedIndex);
 
             Result = _task;
             DialogResult = true;

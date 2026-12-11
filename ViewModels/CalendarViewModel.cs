@@ -75,6 +75,8 @@ namespace Taskly.ViewModels
                 if (DateTime.Today == _lastToday) return;
                 _lastToday = DateTime.Today;
                 Refresh();
+                // 跨午夜「今天」成员/徽标也要重算（只刷日历格不够）
+                _owner.OnCalendarMonthChanged();
             };
             _midnightTimer.Start();
         }
@@ -186,20 +188,11 @@ namespace Taskly.ViewModels
         /// 跨天事件出现在区间内每一格。</summary>
         private List<TodoItemViewModel> GetDayTasks(DateTime date)
             => _owner.Tasks
-                .Where(t => OccursOn(t, date) && _owner.MatchesFilters(t))
+                .Where(t => t.Model.OccursOnDay(date) && _owner.MatchesFilters(t))
                 .OrderBy(t => (t.StartDate ?? t.DueDate)!.Value)
                 .ThenBy(t => t.Priority)
                 .ThenByDescending(t => t.Model.CreatedAt)
                 .ToList();
-
-        private static bool OccursOn(TodoItemViewModel task, DateTime date)
-        {
-            var due = task.DueDate;
-            if (!due.HasValue) return false;
-            var start = task.StartDate;
-            if (!start.HasValue) return due.Value.Date == date;
-            return date >= start.Value.Date && date <= due.Value.Date;
-        }
 
         private void RebuildSelectedDayTasks()
         {

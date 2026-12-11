@@ -30,7 +30,17 @@ namespace Taskly.ViewModels
         public bool IsOverdue => Model.DueDate.HasValue && Model.DueDate.Value < DateTime.Now && !Model.IsCompleted;
         public string CategoryName => _owner.GetCategoryName(Model.CategoryId);
         public string CategoryDisplay => _owner.GetCategoryDisplay(Model.CategoryId);
-        public string MetaText => $"{CategoryDisplay} · {PriorityText}优先级";
+        public string MetaText => $"{CategoryDisplay} · {PriorityText}优先级" + (IsRecurring ? " · " + RecurrenceText : "");
+
+        public bool IsRecurring => Model.Recurrence != TodoRecurrence.None;
+        public string RecurrenceText => Model.Recurrence switch
+        {
+            TodoRecurrence.Daily => "每天",
+            TodoRecurrence.Weekly => "每周",
+            TodoRecurrence.Monthly => "每月",
+            TodoRecurrence.Weekdays => "工作日",
+            _ => string.Empty
+        };
 
         /// <summary>面板时间列：纯截止 → HH:mm/当天；时段事件 → 起止区间（跨天带日期）。</summary>
         public string TimeText => WithDays(RangeText);
@@ -160,6 +170,8 @@ namespace Taskly.ViewModels
                 Model.CompletedAt = value ? DateTime.Now : (DateTime?)null;
                 // 重新打开的任务允许再提醒一次
                 if (!value) Model.ReminderSent = false;
+                // 重复任务完成时生成下一次（主 VM 延后到 dispatcher，避免绑定回调内重入）
+                if (value) _owner.OnTaskCompleted(this);
                 OnPropertyChanged();
                 OnPropertyChanged(nameof(IsOverdue));
                 _owner.OnTaskMutated();
