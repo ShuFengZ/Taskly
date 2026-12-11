@@ -25,7 +25,7 @@ namespace Taskly.Views
             TitleBox.Text = task.Title;
             NotesBox.Text = task.Notes ?? string.Empty;
 
-            PriorityBox.ItemsSource = new[] { "高", "中", "低" };
+            PriorityBox.ItemsSource = new[] { "高", "中", "低", "无" };
             PriorityBox.SelectedIndex = (int)task.Priority;
 
             // 可挂分类 = 无子分类者 + 叶子；有子分类的一级插入不可选分组标题行；按一级配色防误选（与侧栏色点共用调色板）

@@ -50,11 +50,12 @@ namespace Taskly.ViewModels
                 if (SetProperty(ref _selectedFilterIndex, value))
                 {
                     // 回收站只有列表形态
-                    if (value == 3 && IsCalendarView)
+                    if (value == 3 && ViewMode != 0)
                     {
-                        IsCalendarView = false;
-                        _data.Settings.IsCalendarView = false;
+                        _viewMode = 0;
+                        _data.Settings.ViewMode = 0;
                         _data.SaveSettings();
+                        RaiseViewModeChanged();
                     }
                     RefreshView();
                 }
@@ -73,12 +74,63 @@ namespace Taskly.ViewModels
         /// <summary>回收站只有列表形态且忽略其余筛选，故始终全局。</summary>
         public int TrashCount => Tasks.Count(t => t.DeletedAt != null);
 
-        /// <summary>徽标统计范围：日历视图 = 当前显示月；列表视图 = 全时段（null）。</summary>
-        private DateTime? CountScopeMonth => IsCalendarView && Calendar is not null ? Calendar.MonthFirstDay : null;
+        /// <summary>徽标统计范围按当前视图：日历=显示月；列表/四象限=月份筛选（null=全部月份）。</summary>
+        private DateTime? CountScopeMonth => IsCalendarView ? Calendar?.MonthFirstDay : ListMonthFilter;
 
         public string CountScopeText => CountScopeMonth is DateTime m
             ? $"统计范围：{m.Year}年{m.Month}月"
-            : "统计范围：全部时间";
+            : "统计范围：全部月份";
+
+        /// <summary>列表/四象限的月份筛选（null=全部月份），与日历显示月各自独立；默认当月，不持久化。</summary>
+        private DateTime? _listMonth;
+        private DateTime? ListMonthFilter => _listMonth;
+
+        /// <summary>月份导航标题：筛选月为「XXXX年XX月」，全部月份态为字面掩码「XXXX年XX月」（任意月）。</summary>
+        public string MonthNavTitleText => _listMonth is DateTime m
+            ? $"{m.Year}年{m.Month}月"
+            : "XXXX年XX月";
+
+        /// <summary>是否处于按月筛选态（控制「全部」按钮显隐；「当前月份」恒留作重新锁月入口）。</summary>
+        public bool IsMonthNavActive => _listMonth != null;
+
+        public ICommand ListPrevMonthCommand { get; }
+        public ICommand ListNextMonthCommand { get; }
+        public ICommand ListCurrentMonthCommand { get; }
+        public ICommand ClearMonthFilterCommand { get; }
+        /// <summary>月份下拉菜单：参数 "month"=锁回当前月份，"clear"=全部月份。</summary>
+        public ICommand MonthMenuCommand { get; }
+
+        /// <summary>月份筛选是否开启（下拉菜单里「全部月份」项打点标记）。</summary>
+        public bool IsMonthFilterOn => _listMonth != null;
+
+        /// <summary>下拉菜单里「当前月份」项是否为当前选中（月份筛选锁在当月时打点）。</summary>
+        public bool IsCurrentMonthSelected
+        {
+            get
+            {
+                if (_listMonth == null) return false;
+                var today = DateTime.Today;
+                return _listMonth.Value.Year == today.Year && _listMonth.Value.Month == today.Month;
+            }
+        }
+
+        private void ShiftListMonth(int delta)
+        {
+            // 全部月份态下翻月：以当前月为锚（‹=上个月 / ›=下个月），点即重新锁月
+            var today = DateTime.Today;
+            var baseMonth = _listMonth ?? new DateTime(today.Year, today.Month, 1);
+            _listMonth = baseMonth.AddMonths(delta);
+            RaiseMonthFilterChanged();
+        }
+
+        private void RaiseMonthFilterChanged()
+        {
+            OnPropertyChanged(nameof(MonthNavTitleText));
+            OnPropertyChanged(nameof(IsMonthNavActive));
+            OnPropertyChanged(nameof(IsMonthFilterOn));
+            OnPropertyChanged(nameof(IsCurrentMonthSelected));
+            RefreshView();
+        }
 
         /// <summary>状态行徽标 = 切换预览：状态换成该行，分类/优先级/搜索/月份保持。</summary>
         private int CountStatus(int statusIndex)
@@ -87,16 +139,34 @@ namespace Taskly.ViewModels
         public bool IsDarkTheme => ThemeService.Current == AppTheme.Dark;
 
         public CalendarViewModel Calendar { get; }
+        public QuadrantViewModel Quadrant { get; }
 
-        private bool _isCalendarView;
-        public bool IsCalendarView
+        /// <summary>主视图：0=列表 1=日历 2=四象限。持久化；旧 IsCalendarView=true 迁移为 1。</summary>
+        private int _viewMode;
+        public int ViewMode
         {
-            get => _isCalendarView;
+            get => _viewMode;
             set
             {
-                if (SetProperty(ref _isCalendarView, value))
-                    RefreshView(); // 徽标范围随视图切换：日历=显示月 / 列表=全时段
+                if (SetProperty(ref _viewMode, value))
+                {
+                    RaiseViewModeChanged();
+                    // 徽标范围随视图切换：日历=显示月 / 列表·四象限=全时段
+                    _data.Settings.ViewMode = value;
+                    _data.SaveSettings();
+                    RefreshView();
+                }
             }
+        }
+
+        public bool IsCalendarView => ViewMode == 1;
+        public bool IsQuadrantView => ViewMode == 2;
+
+        private void RaiseViewModeChanged()
+        {
+            OnPropertyChanged(nameof(ViewMode));
+            OnPropertyChanged(nameof(IsCalendarView));
+            OnPropertyChanged(nameof(IsQuadrantView));
         }
 
         private bool _isDayPanelCollapsed;
@@ -136,12 +206,13 @@ namespace Taskly.ViewModels
             1 => "优先级 · 高",
             2 => "优先级 · 中",
             3 => "优先级 · 低",
+            4 => "优先级 · 无",
             _ => "优先级"
         };
 
         public string CategoryGroupLabel => IsCategoryFiltered ? "分类 · " + SelectedCategory!.Name : "分类";
         public string StatusChipText => SelectedFilterIndex == 1 ? "状态: 未完成" : "状态: 已完成";
-        public string PriorityChipText => PriorityFilter switch { 1 => "优先级: 高", 2 => "优先级: 中", _ => "优先级: 低" };
+        public string PriorityChipText => PriorityFilter switch { 1 => "优先级: 高", 2 => "优先级: 中", 3 => "优先级: 低", _ => "优先级: 无" };
         public string CategoryChipText => "分类: " + (SelectedCategory?.Name ?? string.Empty);
 
         public ICommand ClearStatusFilterCommand { get; }
@@ -196,7 +267,7 @@ namespace Taskly.ViewModels
             SetThemeCommand = new RelayCommand(p => SetTheme(p as string == "1" ? AppTheme.Dark : AppTheme.Light));
             ManageCategoriesCommand = new RelayCommand(_ => ManageCategories());
             ExportMonthCommand = new RelayCommand(_ => ExportMonth());
-            SetViewCommand = new RelayCommand(p => SetView(p as string == "1"));
+            SetViewCommand = new RelayCommand(p => SetView(p as string == "1" ? 1 : p as string == "2" ? 2 : 0));
             ToggleDayPanelCommand = new RelayCommand(_ => IsDayPanelCollapsed = !IsDayPanelCollapsed);
             RestoreTaskCommand = new RelayCommand(p => RestoreTask(p as TodoItemViewModel));
             PurgeTaskCommand = new RelayCommand(p => PurgeTask(p as TodoItemViewModel));
@@ -204,7 +275,25 @@ namespace Taskly.ViewModels
             ToggleCollapseCommand = new RelayCommand(p => ToggleCollapse(p as CategoryViewModel));
             SetPriorityFilterCommand = new RelayCommand(p =>
             {
-                if (int.TryParse(p as string, out var v) && v >= 0 && v <= 3) PriorityFilter = v;
+                if (int.TryParse(p as string, out var v) && v >= 0 && v <= 4) PriorityFilter = v;
+            });
+            ListPrevMonthCommand = new RelayCommand(_ => ShiftListMonth(-1));
+            ListNextMonthCommand = new RelayCommand(_ => ShiftListMonth(1));
+            ListCurrentMonthCommand = new RelayCommand(_ =>
+            {
+                var today = DateTime.Today;
+                _listMonth = new DateTime(today.Year, today.Month, 1);
+                RaiseMonthFilterChanged();
+            });
+            ClearMonthFilterCommand = new RelayCommand(_ =>
+            {
+                _listMonth = null;
+                RaiseMonthFilterChanged();
+            });
+            MonthMenuCommand = new RelayCommand(p =>
+            {
+                if (p as string == "month") ListCurrentMonthCommand.Execute(null);
+                else ClearMonthFilterCommand.Execute(null);
             });
             ClearStatusFilterCommand = new RelayCommand(_ => SelectedFilterIndex = 0);
             ClearPriorityFilterCommand = new RelayCommand(_ => PriorityFilter = 0);
@@ -219,9 +308,13 @@ namespace Taskly.ViewModels
 
             RebuildCategoryViews();
             Calendar = new CalendarViewModel(this);
-            _isCalendarView = data.Settings.IsCalendarView;
+            Quadrant = new QuadrantViewModel(this);
+            // 旧 settings.json 只存 IsCalendarView：停在日历的迁移为 ViewMode=1
+            _viewMode = data.Settings.ViewMode == 0 && data.Settings.IsCalendarView ? 1 : Math.Max(0, Math.Min(2, data.Settings.ViewMode));
             _isDayPanelCollapsed = data.Settings.PanelCollapsed;
             _priorityFilter = data.Settings.PriorityFilter;
+            var today = DateTime.Today;
+            _listMonth = new DateTime(today.Year, today.Month, 1); // 月份筛选默认当月
         }
 
         internal string GetCategoryName(Guid? categoryId)
@@ -268,9 +361,13 @@ namespace Taskly.ViewModels
         /// <summary>日历双击格子/面板新增：预填当天 23:59（"当天截止"语义）。</summary>
         internal void NewTaskOnDate(DateTime date) => NewTaskCore(date.Date + new TimeSpan(23, 59, 0));
 
-        private void NewTaskCore(DateTime? dueDate)
+        /// <summary>四象限格头新增：预填该象限优先级。</summary>
+        internal void NewTaskInQuadrant(TodoPriority priority) => NewTaskCore(null, priority);
+
+        private void NewTaskCore(DateTime? dueDate, TodoPriority? priority = null)
         {
             var item = new TodoItem { CategoryId = CurrentCategoryFilterId(), DueDate = dueDate };
+            if (priority.HasValue) item.Priority = priority.Value;
             var dialog = new TaskEditDialog(item, _data.Categories, isNew: true)
             {
                 Owner = Application.Current.MainWindow
@@ -282,15 +379,14 @@ namespace Taskly.ViewModels
             }
         }
 
-        /// <summary>分段直选：点当前项无操作；回收站视图点日历先退出回收站。</summary>
-        private void SetView(bool calendar)
+        /// <summary>分段直选：点当前项无操作；回收站视图点日历/四象限先退出回收站。</summary>
+        private void SetView(int mode)
         {
-            if (calendar && SelectedFilterIndex == 3) SelectedFilterIndex = 0;
-            if (IsCalendarView == calendar) return;
-            IsCalendarView = calendar;
-            _data.Settings.IsCalendarView = calendar;
-            _data.SaveSettings();
+            if (mode != 0 && SelectedFilterIndex == 3) SelectedFilterIndex = 0;
+            if (ViewMode == mode) return;
+            ViewMode = mode;
             Calendar.Refresh();
+            Quadrant.Refresh();
         }
 
         private void EditTask(TodoItemViewModel? vm)
@@ -431,6 +527,12 @@ namespace Taskly.ViewModels
         {
             _data.Tasks.Add(item);
             Tasks.Add(new TodoItemViewModel(item, this));
+            // 按月筛选时新建任务归属在筛选月之外：跳到该月，避免任务“凭空消失”（全部月份态无需跳）
+            if (_listMonth.HasValue && item.DueDate.HasValue && !item.OccursInMonth(_listMonth.Value))
+            {
+                _listMonth = new DateTime(item.DueDate.Value.Year, item.DueDate.Value.Month, 1);
+                RaiseMonthFilterChanged();
+            }
             OnTaskMutated();
         }
 
@@ -448,7 +550,7 @@ namespace Taskly.ViewModels
         internal bool MatchesFilters(TodoItemViewModel item)
         {
             if (SelectedFilterIndex == 3) return item.DeletedAt != null;
-            return MatchesWith(item, SelectedFilterIndex, SelectedCategory, null);
+            return MatchesWith(item, SelectedFilterIndex, SelectedCategory, CountScopeMonth);
         }
 
         /// <summary>联动计数核心：状态/分类可替换为「该行」（切换预览），优先级/搜索取当前值，月份为统计范围。
@@ -469,8 +571,16 @@ namespace Taskly.ViewModels
                 if (!match) return false;
             }
 
-            if (month != null && !t.Model.OccursInMonth(month.Value)) return false;
+            if (month != null && !MonthMatches(t, month.Value)) return false;
             return true;
+        }
+
+        /// <summary>月份归属：有截止日按日历同口径（跨天事件覆盖月都计）；
+        /// 无截止任务不归月——列表/四象限恒显示（待办池），日历格子本就不显示故排除。</summary>
+        private bool MonthMatches(TodoItemViewModel t, DateTime month)
+        {
+            if (!t.Model.DueDate.HasValue) return !IsCalendarView;
+            return t.Model.OccursInMonth(month);
         }
 
         private bool InCategoryScope(TodoItemViewModel t, CategoryViewModel? row)
@@ -495,6 +605,7 @@ namespace Taskly.ViewModels
             {
                 TasksView.Refresh();
                 Calendar?.Refresh();
+                Quadrant?.Refresh();
                 UpdateCategoryCounts();
                 OnPropertyChanged(nameof(AllCount));
                 OnPropertyChanged(nameof(ActiveCount));

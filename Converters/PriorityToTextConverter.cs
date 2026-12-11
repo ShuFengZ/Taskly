@@ -15,6 +15,7 @@ namespace Taskly.Converters
                 {
                     case TodoPriority.High: return "高";
                     case TodoPriority.Low: return "低";
+                    case TodoPriority.None: return "无";
                     default: return "中";
                 }
             }

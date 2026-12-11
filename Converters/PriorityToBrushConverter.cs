@@ -12,6 +12,7 @@ namespace Taskly.Converters
         public static readonly Brush HighBrush = CreateFrozen("#E5484D");
         public static readonly Brush MediumBrush = CreateFrozen("#F5A623");
         public static readonly Brush LowBrush = CreateFrozen("#46A758");
+        public static readonly Brush NoneBrush = CreateFrozen("#8D8D93");
 
         private static Brush CreateFrozen(string hex)
         {
@@ -28,6 +29,7 @@ namespace Taskly.Converters
                 {
                     case TodoPriority.High: return HighBrush;
                     case TodoPriority.Low: return LowBrush;
+                    case TodoPriority.None: return NoneBrush;
                     default: return MediumBrush;
                 }
             }

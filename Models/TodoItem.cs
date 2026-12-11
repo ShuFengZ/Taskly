@@ -2,12 +2,13 @@ using System;
 
 namespace Taskly.Models
 {
-    /// <summary>任务优先级，数值序即排序序（高在前）。</summary>
+    /// <summary>任务优先级，数值序即排序序（高在前，无最后）。</summary>
     public enum TodoPriority
     {
         High = 0,
         Medium = 1,
-        Low = 2
+        Low = 2,
+        None = 3
     }
 
     public class TodoItem
