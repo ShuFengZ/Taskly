@@ -27,6 +27,13 @@ namespace Taskly
             if (DataContext is MainViewModel vm) vm.Calendar.SetGridHeight(e.NewSize.Height);
         }
 
+        /// <summary>就地换 VM（演示模式切换）后窗口尺寸不变、SizeChanged 不重发：主动把日格区实测高度喂给新日历 VM。</summary>
+        internal void RefeedCalendarHeight()
+        {
+            if (DayGrid.ActualHeight > 0 && DataContext is MainViewModel vm)
+                vm.Calendar.SetGridHeight(DayGrid.ActualHeight);
+        }
+
         /// <summary>月份范围下拉：ToggleButton 点击开关 Popup（不用 IsChecked 绑定 IsOpen，
         /// ToggleButton 点击后会因 StaysOpen=False 的Popup抢占鼠标而立刻回弹）。</summary>
         private void OnMonthMenuToggleClick(object sender, RoutedEventArgs e)

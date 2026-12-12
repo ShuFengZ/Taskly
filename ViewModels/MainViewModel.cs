@@ -602,11 +602,26 @@ namespace Taskly.ViewModels
                     MessageBoxButton.YesNo, MessageBoxImage.Question);
                 if (overwrite != MessageBoxResult.Yes) return;
             }
-            File.WriteAllText(path, markdown, new UTF8Encoding(true));
+            try
+            {
+                File.WriteAllText(path, markdown, new UTF8Encoding(true));
+            }
+            catch (IOException)
+            {
+                // 目标文件可能被编辑器等独占占用：报错而非崩溃
+                MessageBox.Show(Application.Current.MainWindow,
+                    $"写入失败：\n{path}\n文件可能正被其他程序占用，关闭后重试。",
+                    "导出月度完成", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
 
-            MessageBox.Show(Application.Current.MainWindow,
-                $"已导出 {completed.Count} 项任务到：\n{path}",
-                "导出月度完成", MessageBoxButton.OK, MessageBoxImage.Information);
+            // 导出成功直达文件：资源管理器打开所在文件夹并选中新 md（替代原成功弹窗）
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+            {
+                FileName = "explorer.exe",
+                Arguments = $"/select,\"{path}\"",
+                UseShellExecute = true
+            });
         }
 
         // ---------- 视图 ----------

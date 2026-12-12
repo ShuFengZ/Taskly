@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.IO;
 using System.Windows;
 using Taskly.Services;
 using Taskly.ViewModels;
@@ -15,16 +16,24 @@ namespace Taskly
         private DataStore? _data;
         private TrayService? _tray;
         private ReminderService? _reminder;
+        private bool _isDemo;
+        private string _baseTitle = string.Empty;
+
+        /// <summary>演示模式标记：放真实目录，启动时先读它再定数据目录（跨重启保持上次模式）。</summary>
+        private static string DemoModeMarker => Path.Combine(DataStore.RealDirectory, ".demo-mode");
 
         protected override void OnStartup(StartupEventArgs e)
         {
             base.OnStartup(e);
-            _data = new DataStore();
+            _isDemo = File.Exists(DemoModeMarker);
+            _data = new DataStore(_isDemo ? DataStore.DemoDirectory : null);
             _data.Load();
+            if (_isDemo) DemoDataSeed.SeedIfEmpty(_data);
             ThemeService.Apply(_data.Settings.Theme);
 
-            _tray = new TrayService(ShowMainWindow, RequestExit, OpenDataFolder);
+            _tray = new TrayService(ShowMainWindow, RequestExit, OpenDataFolder, ToggleDemo, ResetDemo);
             _tray.Initialize();
+            _tray.SetDemoMode(_isDemo);
 
             var window = new MainWindow
             {
@@ -32,6 +41,8 @@ namespace Taskly
                 Icon = _tray.CreateWindowIcon()
             };
             MainWindow = window;
+            _baseTitle = window.Title;
+            UpdateWindowTitle();
             window.Show();
 
             _reminder = new ReminderService(_data, _tray);
@@ -67,7 +78,7 @@ namespace Taskly
             Shutdown();
         }
 
-        /// <summary>托盘菜单：资源管理器打开数据目录，换机时拷走三个 JSON。</summary>
+        /// <summary>托盘菜单：资源管理器打开数据目录（演示态即演示目录），换机时拷走三个 JSON。</summary>
         public void OpenDataFolder()
         {
             if (_data == null) return;
@@ -91,6 +102,70 @@ namespace Taskly
                 _tray?.ShowBalloon("Taskly 仍在运行",
                     "已最小化到系统托盘，双击图标可恢复窗口；右键图标选择「退出」可完全关闭。");
             }
+        }
+
+        // ---------- 演示模式（沙盒目录隔离，真实数据零风险） ----------
+
+        /// <summary>托盘「加载演示数据 / 返回我的数据」：按当前模式切换。</summary>
+        public void ToggleDemo()
+        {
+            if (_isDemo) ExitDemo();
+            else EnterDemo();
+        }
+
+        public void EnterDemo()
+        {
+            if (_isDemo || ModalOpen) return;
+            Directory.CreateDirectory(DataStore.RealDirectory);
+            File.WriteAllText(DemoModeMarker, string.Empty);
+            SwitchDataDirectory(DataStore.DemoDirectory, seedIfEmpty: true);
+        }
+
+        public void ExitDemo()
+        {
+            if (!_isDemo || ModalOpen) return;
+            try { File.Delete(DemoModeMarker); }
+            catch (IOException) { } // 标记删不掉最多下次仍进演示，提示条/标题可辨
+            SwitchDataDirectory(null, seedIfEmpty: false);
+        }
+
+        /// <summary>重置演示数据：重新注入初始教学态并就地重载；仅演示态可用。</summary>
+        public void ResetDemo()
+        {
+            if (!_isDemo || ModalOpen || _data == null) return;
+            DemoDataSeed.Seed(_data);
+            SwitchDataDirectory(DataStore.DemoDirectory, seedIfEmpty: false);
+        }
+
+        /// <summary>就地换数据目录：旧数据落盘 → 新目录加载 → 重建 VM/主题/提醒，窗口不重启。
+        /// 主窗口 code-behind 均在事件时读 DataContext，换 VM 无需改 XAML。</summary>
+        private void SwitchDataDirectory(string? directory, bool seedIfEmpty)
+        {
+            if (_data == null || MainWindow == null) return;
+            _reminder?.Stop();
+            _data.Flush();
+            var next = new DataStore(directory);
+            next.Load();
+            if (seedIfEmpty) DemoDataSeed.SeedIfEmpty(next);
+            _data = next;
+            _isDemo = directory != null;
+            ThemeService.Apply(_data.Settings.Theme);
+            MainWindow.DataContext = new MainViewModel(_data);
+            if (MainWindow is MainWindow mw) mw.RefeedCalendarHeight();
+            UpdateWindowTitle();
+            _tray?.SetDemoMode(_isDemo);
+            _reminder = new ReminderService(_data, _tray!);
+            _reminder.Start();
+        }
+
+        /// <summary>模态对话框打开时禁止切换：否则对话框确定会写回旧数据源。</summary>
+        private bool ModalOpen => MainWindow != null && !MainWindow.IsEnabled;
+
+        /// <summary>演示态标题加后缀作标识，防把演示当真实数据记任务。</summary>
+        private void UpdateWindowTitle()
+        {
+            if (MainWindow == null) return;
+            MainWindow.Title = _isDemo ? _baseTitle + "（演示数据）" : _baseTitle;
         }
     }
 }

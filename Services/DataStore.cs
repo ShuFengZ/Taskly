@@ -20,10 +20,16 @@ namespace Taskly.Services
         private string CategoriesPath => Path.Combine(DataDirectory, "categories.json");
         private string SettingsPath => Path.Combine(DataDirectory, "settings.json");
 
-        public DataStore()
+        /// <summary>真实数据目录（默认）。</summary>
+        public static string RealDirectory => Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Taskly");
+        /// <summary>演示沙盒目录：与真实数据隔离，演示怎么改都不碰真实文件。</summary>
+        public static string DemoDirectory => Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "TasklyDemo");
+
+        public DataStore(string? dataDirectory = null)
         {
-            DataDirectory = Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Taskly");
+            DataDirectory = dataDirectory ?? RealDirectory;
             _saveTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(800) };
             _saveTimer.Tick += (s, e) =>
             {

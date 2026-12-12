@@ -17,15 +17,26 @@ namespace Taskly.Services
         private readonly Action _showMainWindow;
         private readonly Action _exitRequested;
         private readonly Action _openDataFolder;
+        private readonly Action _toggleDemo;
+        private readonly Action _resetDemo;
         private WinForms.NotifyIcon? _notifyIcon;
         private Drawing.Icon? _icon;
         private IntPtr _hIcon;
+        private WinForms.ToolStripMenuItem? _openItem;
+        private WinForms.ToolStripMenuItem? _folderItem;
+        private WinForms.ToolStripMenuItem? _exitItem;
+        private WinForms.ToolStripMenuItem? _demoItem;
+        private WinForms.ToolStripMenuItem? _resetItem;
+        private bool _demoMode;
 
-        public TrayService(Action showMainWindow, Action exitRequested, Action openDataFolder)
+        public TrayService(Action showMainWindow, Action exitRequested, Action openDataFolder,
+            Action toggleDemo, Action resetDemo)
         {
             _showMainWindow = showMainWindow;
             _exitRequested = exitRequested;
             _openDataFolder = openDataFolder;
+            _toggleDemo = toggleDemo;
+            _resetDemo = resetDemo;
         }
 
         public void Initialize()
@@ -33,16 +44,25 @@ namespace Taskly.Services
             _icon = CreateAppIcon(out _hIcon);
 
             var menu = new WinForms.ContextMenuStrip();
-            menu.Items.Add("打开 Taskly", null, (s, e) => _showMainWindow());
-            menu.Items.Add("打开数据文件夹", null, (s, e) => _openDataFolder());
-            menu.Items.Add("退出", null, (s, e) => _exitRequested());
+            _openItem = new WinForms.ToolStripMenuItem("打开 Taskly", null, (s, e) => _showMainWindow());
+            _folderItem = new WinForms.ToolStripMenuItem("打开数据文件夹", null, (s, e) => _openDataFolder());
+            _demoItem = new WinForms.ToolStripMenuItem("加载演示数据", null, (s, e) => _toggleDemo());
+            _resetItem = new WinForms.ToolStripMenuItem("重置演示数据", null, (s, e) => _resetDemo());
+            _exitItem = new WinForms.ToolStripMenuItem("退出", null, (s, e) => _exitRequested());
+            menu.Items.Add(_openItem);
+            menu.Items.Add(_folderItem);
+            menu.Items.Add(new WinForms.ToolStripSeparator());
+            menu.Items.Add(_demoItem);
+            menu.Items.Add(_resetItem);
+            menu.Items.Add(new WinForms.ToolStripSeparator());
+            menu.Items.Add(_exitItem);
             menu.Renderer = new WinForms.ToolStripProfessionalRenderer(new ThemeMenuColors());
             menu.Opening += (s, e) =>
             {
                 menu.ForeColor = ThemeService.Current == AppTheme.Dark
                     ? Drawing.Color.FromArgb(232, 232, 234)
                     : Drawing.Color.FromArgb(31, 35, 40);
-                RefreshMenuImages(menu);
+                RefreshMenuImages();
             };
 
             _notifyIcon = new WinForms.NotifyIcon
@@ -52,7 +72,7 @@ namespace Taskly.Services
                 ContextMenuStrip = menu,
                 Visible = true
             };
-            RefreshMenuImages(menu);
+            RefreshMenuImages();
             _notifyIcon.DoubleClick += (s, e) => _showMainWindow();
             _notifyIcon.MouseClick += (s, e) =>
             {
@@ -100,16 +120,39 @@ namespace Taskly.Services
         private Drawing.Bitmap[]? _menuImages;
         private AppTheme _menuImagesTheme = (AppTheme)(-1);
 
-        private void RefreshMenuImages(WinForms.ContextMenuStrip menu)
+        private void RefreshMenuImages()
         {
             var theme = ThemeService.Current;
             if (_menuImages != null && _menuImagesTheme == theme) return;
             var old = _menuImages;
-            _menuImages = new[] { CreateOpenImage(), CreateFolderImage(theme), CreateExitImage(theme) };
+            _menuImages = new[]
+            {
+                CreateOpenImage(), CreateFolderImage(theme), CreateExitImage(theme),
+                CreateDemoImage(theme), CreateReturnImage(theme), CreateResetImage(theme)
+            };
             _menuImagesTheme = theme;
-            for (var i = 0; i < menu.Items.Count && i < _menuImages.Length; i++)
-                menu.Items[i].Image = _menuImages[i];
+            if (_openItem != null) _openItem.Image = _menuImages[0];
+            if (_folderItem != null) _folderItem.Image = _menuImages[1];
+            if (_exitItem != null) _exitItem.Image = _menuImages[2];
+            if (_resetItem != null) _resetItem.Image = _menuImages[5];
+            ApplyDemoItemImage();
             if (old != null) foreach (var bmp in old) bmp.Dispose();
+        }
+
+        /// <summary>演示态菜单形态：项文案换 加载/返回，重置仅演示态可见，托盘 tooltip 同步。</summary>
+        public void SetDemoMode(bool demo)
+        {
+            _demoMode = demo;
+            if (_demoItem != null) _demoItem.Text = demo ? "返回我的数据" : "加载演示数据";
+            if (_resetItem != null) _resetItem.Visible = demo;
+            if (_notifyIcon != null) _notifyIcon.Text = demo ? "Taskly - 演示数据" : "Taskly - 个人待办";
+            ApplyDemoItemImage();
+        }
+
+        private void ApplyDemoItemImage()
+        {
+            if (_demoItem == null || _menuImages == null) return;
+            _demoItem.Image = _demoMode ? _menuImages[4] : _menuImages[3];
         }
 
         private static Drawing.Color MenuStroke(AppTheme theme)
@@ -193,6 +236,74 @@ namespace Taskly.Services
                         new Drawing.PointF(11f, 5.5f),
                         new Drawing.PointF(13.5f, 8f),
                         new Drawing.PointF(11f, 10.5f)
+                    });
+                }
+            }
+            return bmp;
+        }
+
+        /// <summary>加载演示数据：播放三角（演示 = 播放一遍）。</summary>
+        private static Drawing.Bitmap CreateDemoImage(AppTheme theme)
+        {
+            var bmp = new Drawing.Bitmap(16, 16);
+            using (var g = Drawing.Graphics.FromImage(bmp))
+            {
+                g.SmoothingMode = SmoothingMode.AntiAlias;
+                using (var pen = MenuPen(theme))
+                    g.DrawPolygon(pen, new[]
+                    {
+                        new Drawing.PointF(5f, 3.5f),
+                        new Drawing.PointF(12.5f, 8f),
+                        new Drawing.PointF(5f, 12.5f)
+                    });
+            }
+            return bmp;
+        }
+
+        /// <summary>返回我的数据：退出的镜像（门框在右 + 向左箭头）。</summary>
+        private static Drawing.Bitmap CreateReturnImage(AppTheme theme)
+        {
+            var bmp = new Drawing.Bitmap(16, 16);
+            using (var g = Drawing.Graphics.FromImage(bmp))
+            {
+                g.SmoothingMode = SmoothingMode.AntiAlias;
+                using (var pen = MenuPen(theme))
+                {
+                    g.DrawLines(pen, new[]
+                    {
+                        new Drawing.PointF(7f, 3f),
+                        new Drawing.PointF(12.5f, 3f),
+                        new Drawing.PointF(12.5f, 13f),
+                        new Drawing.PointF(7f, 13f)
+                    });
+                    g.DrawLines(pen, new[] { new Drawing.PointF(9f, 8f), new Drawing.PointF(2.5f, 8f) });
+                    g.DrawLines(pen, new[]
+                    {
+                        new Drawing.PointF(5f, 5.5f),
+                        new Drawing.PointF(2.5f, 8f),
+                        new Drawing.PointF(5f, 10.5f)
+                    });
+                }
+            }
+            return bmp;
+        }
+
+        /// <summary>重置演示数据：圆弧 + 箭头（循环重注入）。</summary>
+        private static Drawing.Bitmap CreateResetImage(AppTheme theme)
+        {
+            var bmp = new Drawing.Bitmap(16, 16);
+            using (var g = Drawing.Graphics.FromImage(bmp))
+            {
+                g.SmoothingMode = SmoothingMode.AntiAlias;
+                using (var pen = MenuPen(theme))
+                {
+                    g.DrawArc(pen, 3f, 3f, 10f, 10f, -90f, 300f);
+                    // 弧终点约 (3.7,5.5)，箭头两翼沿切线反方向张开
+                    g.DrawLines(pen, new[]
+                    {
+                        new Drawing.PointF(1.6f, 7f),
+                        new Drawing.PointF(3.7f, 5.5f),
+                        new Drawing.PointF(3.5f, 8.1f)
                     });
                 }
             }
