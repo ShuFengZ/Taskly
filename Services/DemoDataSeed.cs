@@ -90,6 +90,28 @@ namespace Taskly.Services
             data.Tasks.AddRange(tasks);
             data.SaveCategories();
             data.SaveTasks();
+
+            data.Notes.Clear();
+            data.Notes.AddRange(new[]
+            {
+                new Note
+                {
+                    Topmost = true, // 顺带演示置顶态（图钉高亮）
+                    Text = "便签快速上手\n" +
+                           "拖顶条移动我，拖右下角缩放；点图钉切换置顶。\n" +
+                           "点 × 关闭：便签保留，从侧栏「便签」或托盘右键再开。\n" +
+                           "点工具条「转为任务」：首行变标题、其余变备注，可勾选同时删除便签。"
+                },
+                new Note
+                {
+                    Title = "临时备忘（示例）", // 显式标题示例：正文不再重复标题行
+                    Text = "会议室 3F-B · 项目评审 15:30\n" +
+                           "前台电话 010-12345678\n" +
+                           "命令 dotnet build Taskly.csproj -c Release\n" +
+                           "瞥见式参考信息放这里，不用进任务列表。"
+                },
+            });
+            data.SaveNotes();
         }
 
         private static TodoItem Task(string title, TodoPriority priority, DateTime? due, DateTime? start,

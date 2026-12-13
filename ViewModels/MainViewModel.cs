@@ -28,6 +28,11 @@ namespace Taskly.ViewModels
         public ObservableCollection<TodoItemViewModel> Tasks { get; }
         public ICollectionView TasksView => _viewSource.View;
         public ObservableCollection<CategoryViewModel> CategoryViews { get; } = new ObservableCollection<CategoryViewModel>();
+        /// <summary>侧栏便签内联分组行：内容变更经 NoteService.NotesChanged 推送重建。</summary>
+        public ObservableCollection<NoteRow> NoteRows { get; } = new ObservableCollection<NoteRow>();
+        public bool NoteListEmpty => NoteRows.Count == 0;
+        public int NoteCount => NoteRows.Count;
+        public ICommand NewNoteCommand { get; }
 
         public string QuickAddText
         {
@@ -322,6 +327,7 @@ namespace Taskly.ViewModels
             SetThemeCommand = new RelayCommand(p => SetTheme(p as string == "1" ? AppTheme.Dark : AppTheme.Light));
             ManageCategoriesCommand = new RelayCommand(_ => ManageCategories());
             ExportMonthCommand = new RelayCommand(_ => ExportMonth());
+            NewNoteCommand = new RelayCommand(_ => App.Current.Notes?.CreateNote());
             SetViewCommand = new RelayCommand(p => SetView(p as string == "1" ? 1 : p as string == "2" ? 2 : 0));
             ToggleDayPanelCommand = new RelayCommand(_ => IsDayPanelCollapsed = !IsDayPanelCollapsed);
             RestoreTaskCommand = new RelayCommand(p => RestoreTask(p as TodoItemViewModel));
@@ -377,6 +383,9 @@ namespace Taskly.ViewModels
             _priorityFilter = data.Settings.PriorityFilter;
             var today = DateTime.Today;
             _listMonth = new DateTime(today.Year, today.Month, 1); // 月份筛选默认当月
+            RefreshNoteRows();
+            // 演示切换时 VM 与服务成对重建：新 VM 订阅新服务，旧服务随旧 VM 一起被回收
+            if (App.Current.Notes != null) App.Current.Notes.NotesChanged += OnNotesChanged;
         }
 
         internal string GetCategoryName(Guid? categoryId)
@@ -638,6 +647,27 @@ namespace Taskly.ViewModels
                 RaiseMonthFilterChanged();
             }
             OnTaskMutated();
+        }
+
+        /// <summary>重建便签行（内联分组常显，靠服务事件推送保持新鲜）。</summary>
+        internal void RefreshNoteRows()
+        {
+            NoteRows.Clear();
+            var service = App.Current.Notes;
+            if (service != null)
+                foreach (var note in service.Notes) NoteRows.Add(new NoteRow(note, service));
+            OnPropertyChanged(nameof(NoteListEmpty));
+            OnPropertyChanged(nameof(NoteCount));
+        }
+
+        private void OnNotesChanged() => RefreshNoteRows();
+
+        /// <summary>便签转任务落列表：与 NewTaskCore 相同的筛选回跳规则。</summary>
+        internal void AddTaskFromNote(TodoItem item)
+        {
+            AddTask(item);
+            if (SelectedFilterIndex == 2 || SelectedFilterIndex == 3) SelectedFilterIndex = 0;
+            if (_todayScope && !IsTodayRelevant(item)) ExitTodayToCurrentMonth();
         }
 
         private Guid? CurrentCategoryFilterId()

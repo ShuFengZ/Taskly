@@ -13,13 +13,18 @@ namespace Taskly.Views
     public partial class TaskEditDialog : Window
     {
         private readonly TodoItem _task;
+        private readonly bool _offerDeleteNote;
 
         public TodoItem? Result { get; private set; }
+        /// <summary>便签转任务路径：是否勾选「同时删除便签」；取消恒 false。</summary>
+        public bool DeleteNoteRequested { get; private set; }
 
-        public TaskEditDialog(TodoItem task, IReadOnlyList<Category> categories, bool isNew)
+        public TaskEditDialog(TodoItem task, IReadOnlyList<Category> categories, bool isNew, bool offerDeleteNote = false)
         {
             InitializeComponent();
             _task = task;
+            _offerDeleteNote = offerDeleteNote;
+            if (offerDeleteNote) DeleteNoteCheck.Visibility = Visibility.Visible;
             Title = isNew ? "新建任务" : "编辑任务";
 
             TitleBox.Text = task.Title;
@@ -223,6 +228,7 @@ namespace Taskly.Views
             _task.Recurrence = (TodoRecurrence)Math.Max(0, RecurrenceBox.SelectedIndex);
 
             Result = _task;
+            DeleteNoteRequested = _offerDeleteNote && DeleteNoteCheck.IsChecked == true;
             DialogResult = true;
         }
 

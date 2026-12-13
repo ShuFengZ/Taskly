@@ -5,9 +5,15 @@
         xmlns:models="clr-namespace:Taskly.Models"
         Title="Taskly - 个人待办" Height="787.5" Width="1400" MinWidth="1120" MinHeight="680"
         WindowStartupLocation="CenterScreen"
+        WindowStyle="None"
         Background="{DynamicResource WindowBackgroundBrush}"
         TextElement.Foreground="{DynamicResource PrimaryTextBrush}"
         FontFamily="Microsoft YaHei UI, Segoe UI" FontSize="13">
+    <!-- 自绘标题栏：拖动/双击最大化/边缘缩放由 WindowChrome 接管；caption 内按钮须 IsHitTestVisibleInChrome -->
+    <WindowChrome.WindowChrome>
+        <WindowChrome CaptionHeight="36" ResizeBorderThickness="6" GlassFrameThickness="0"
+                      CornerRadius="0" UseAeroCaptionButtons="False"/>
+    </WindowChrome.WindowChrome>
     <Window.Resources>
         <conv:PriorityToBrushConverter x:Key="PriorityToBrush"/>
         <conv:PriorityToTextConverter x:Key="PriorityToText"/>
@@ -15,6 +21,30 @@
         <conv:DueTimeToTextConverter x:Key="DueTimeToText"/>
         <conv:DayCellTimeConverter x:Key="DayCellTime"/>
         <BooleanToVisibilityConverter x:Key="BoolToVis"/>
+        <!-- 标题栏按钮：46×36 标准 caption 度量，悬停浅底；关闭钮另覆红色悬停 -->
+        <Style x:Key="CaptionIconButtonStyle" TargetType="Button">
+            <Setter Property="Width" Value="46"/>
+            <Setter Property="Height" Value="36"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border Background="{TemplateBinding Background}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter Property="Background" Value="{DynamicResource HoverBrush}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
         <!-- 任务卡片（列表/回收站/四象限共用）：悬停=浅底+边框提亮；单击选中=主题蓝描边+浅底常驻（点另一张转移、点空白取消）。
              Background/BorderBrush 默认值须写在 Style 里：本地值会压过触发器 -->
         <Style x:Key="TaskCardBorderStyle" TargetType="Border">
@@ -84,13 +114,207 @@
         </DataTemplate>
     </Window.Resources>
     <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="230"/>
             <ColumnDefinition Width="*"/>
         </Grid.ColumnDefinitions>
 
+        <!-- ============ 自绘标题栏：便签入口 + 最小化/最大化/关闭 ============ -->
+        <Grid Grid.Row="0" Grid.ColumnSpan="2" Height="36"
+              Background="{DynamicResource WindowBackgroundBrush}">
+            <StackPanel Orientation="Horizontal" Margin="10,0,0,0" VerticalAlignment="Center">
+                <Border Width="18" Height="18" CornerRadius="4" Background="{DynamicResource AccentBrush}">
+                    <Path Stroke="White" StrokeThickness="1.8" Width="18" Height="18"
+                          StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                          Data="M 4.5,9.5 L 7.5,12.5 L 13.5,5.5"/>
+                </Border>
+                <TextBlock Text="{Binding Title, RelativeSource={RelativeSource AncestorType=Window}}"
+                           Margin="8,0,0,0" VerticalAlignment="Center" FontSize="12"
+                           Foreground="{DynamicResource PrimaryTextBrush}"/>
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button x:Name="NotesMenuButton" Click="OnNotesMenuClick" ToolTip="便签"
+                        AutomationProperties.Name="便签" AutomationProperties.AutomationId="NotesMenuButton"
+                        WindowChrome.IsHitTestVisibleInChrome="True"
+                        Style="{StaticResource CaptionIconButtonStyle}" Width="56">
+                    <StackPanel Orientation="Horizontal">
+                        <Path Style="{StaticResource SidebarIconBaseStyle}" Width="14" Height="14"
+                              Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                              Data="M 3,2.5 H 13 V 10.5 L 10.5,13 H 3 Z M 10.5,13 V 10.5 H 13"/>
+                        <Border Margin="4,0,0,0" CornerRadius="8" Padding="5,1" VerticalAlignment="Center">
+                            <Border.Style>
+                                <Style TargetType="Border">
+                                    <Setter Property="Background" Value="{DynamicResource HoverBrush}"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding NoteListEmpty}" Value="False">
+                                            <Setter Property="Background" Value="{DynamicResource SelectedBrush}"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Border.Style>
+                            <TextBlock Text="{Binding NoteCount}" FontSize="10" VerticalAlignment="Center"
+                                       AutomationProperties.AutomationId="NotesCountBadge">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding NoteListEmpty}" Value="False">
+                                                <Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
+                                                <Setter Property="FontWeight" Value="SemiBold"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                        </Border>
+                    </StackPanel>
+                </Button>
+                <Button AutomationProperties.Name="最小化" AutomationProperties.AutomationId="CaptionMin"
+                        WindowChrome.IsHitTestVisibleInChrome="True"
+                        Style="{StaticResource CaptionIconButtonStyle}" Click="OnCaptionMinClick">
+                    <Path Style="{StaticResource SidebarIconBaseStyle}" Width="14" Height="14"
+                          Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                          Data="M 4,8.5 H 12"/>
+                </Button>
+                <Button AutomationProperties.Name="最大化或还原" AutomationProperties.AutomationId="CaptionMax"
+                        WindowChrome.IsHitTestVisibleInChrome="True"
+                        Style="{StaticResource CaptionIconButtonStyle}" Click="OnCaptionMaxClick">
+                    <Path Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}">
+                        <Path.Style>
+                            <Style TargetType="Path" BasedOn="{StaticResource SidebarIconBaseStyle}">
+                                <Setter Property="Data" Value="M 4.5,4.5 H 11.5 V 11.5 H 4.5 Z"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding WindowState, RelativeSource={RelativeSource AncestorType=Window}}" Value="Maximized">
+                                        <Setter Property="Data" Value="M 6.5,4.5 H 11.5 V 9.5 M 4.5,6.5 V 11.5 H 9.5"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Path.Style>
+                    </Path>
+                </Button>
+                <Button AutomationProperties.Name="关闭" AutomationProperties.AutomationId="CaptionClose"
+                        WindowChrome.IsHitTestVisibleInChrome="True" Click="OnCaptionCloseClick">
+                    <Button.Style>
+                        <Style TargetType="Button" BasedOn="{StaticResource CaptionIconButtonStyle}">
+                            <Style.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter Property="Background" Value="{DynamicResource DangerBrush}"/>
+                                    <Setter Property="Foreground" Value="White"/>
+                                </Trigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Button.Style>
+                    <Path Style="{StaticResource SidebarIconBaseStyle}" Width="14" Height="14"
+                          Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                          Data="M 4.5,4.5 L 11.5,11.5 M 11.5,4.5 L 4.5,11.5"/>
+                </Button>
+            </StackPanel>
+
+            <!-- 便签下拉弹层：锚定标题栏按钮正下方，不盖侧栏 -->
+            <Popup x:Name="NotesPopup" PlacementTarget="{Binding ElementName=NotesMenuButton}"
+                   Placement="Bottom" StaysOpen="False" AllowsTransparency="True" PopupAnimation="Fade">
+                <!-- Child 的 DataContext 在 code-behind 赋值：Popup 子树断链照 MonthMenuPopup 先例 -->
+                <Border x:Name="NotesPanel" Background="{DynamicResource CardBackgroundBrush}"
+                        BorderBrush="{DynamicResource ControlBorderBrush}" BorderThickness="1"
+                        TextElement.Foreground="{DynamicResource PrimaryTextBrush}"
+                        CornerRadius="6" Padding="0,4" Margin="0,2,8,8" MinWidth="240" MaxHeight="380">
+                    <DockPanel>
+                        <!-- 新建=与便签行同高的动作行（细分隔线隔开列表与动作），不用侧栏大按钮样式 -->
+                        <StackPanel DockPanel.Dock="Bottom">
+                            <Border Height="1" Margin="6,4,6,2" Background="{DynamicResource DividerBrush}"/>
+                            <Button Command="{Binding NewNoteCommand}" Click="OnNotesMenuItemClick"
+                                    AutomationProperties.Name="新建便签" AutomationProperties.AutomationId="NoteNew"
+                                    ToolTip="新建便签" Cursor="Hand">
+                                <Button.Style>
+                                    <Style TargetType="Button">
+                                        <Setter Property="Background" Value="Transparent"/>
+                                        <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}"/>
+                                        <Setter Property="Margin" Value="6,1"/>
+                                        <Setter Property="Padding" Value="6,3"/>
+                                        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+                                        <Setter Property="Template">
+                                            <Setter.Value>
+                                                <ControlTemplate TargetType="Button">
+                                                    <Border Background="{TemplateBinding Background}" CornerRadius="5"
+                                                            Padding="{TemplateBinding Padding}">
+                                                        <ContentPresenter HorizontalAlignment="Left" VerticalAlignment="Center"/>
+                                                    </Border>
+                                                    <ControlTemplate.Triggers>
+                                                        <Trigger Property="IsMouseOver" Value="True">
+                                                            <Setter Property="Background" Value="{DynamicResource HoverBrush}"/>
+                                                        </Trigger>
+                                                    </ControlTemplate.Triggers>
+                                                </ControlTemplate>
+                                            </Setter.Value>
+                                        </Setter>
+                                    </Style>
+                                </Button.Style>
+                                <StackPanel Orientation="Horizontal">
+                                    <Path Style="{StaticResource SidebarIconBaseStyle}" Width="12" Height="12" Margin="0,0,6,0"
+                                          Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                          Data="M 6,1.5 V 10.5 M 1.5,6 H 10.5"/>
+                                    <TextBlock Text="新建便签" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
+                        </StackPanel>
+                        <TextBlock DockPanel.Dock="Top" Text="还没有便签，点下方「新建便签」" Margin="10,6"
+                                   FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding NoteListEmpty}" Value="True">
+                                            <Setter Property="Visibility" Value="Visible"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                        <ScrollViewer VerticalScrollBarVisibility="Auto">
+                            <ItemsControl ItemsSource="{Binding NoteRows}" AutomationProperties.AutomationId="NotesList">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Margin="6,1" CornerRadius="5" Background="Transparent"
+                                                MouseLeftButtonDown="OnNoteRowMouseDown"
+                                                ToolTip="{Binding ToolTipText}">
+                                            <Border.Style>
+                                                <Style TargetType="Border">
+                                                    <Style.Triggers>
+                                                        <Trigger Property="IsMouseOver" Value="True">
+                                                            <Setter Property="Background" Value="{DynamicResource HoverBrush}"/>
+                                                        </Trigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Border.Style>
+                                            <DockPanel Margin="6,3">
+                                                <Button DockPanel.Dock="Right" Style="{StaticResource IconButtonStyle}" Width="18" Height="18"
+                                                        Command="{Binding DeleteCommand}" Click="OnNotesMenuItemClick" ToolTip="删除便签"
+                                                        AutomationProperties.Name="删除便签">
+                                                    <!-- 垃圾桶路径坐标到 13+描边：Stretch=None 下 12×12 会裁切，须 14×14 -->
+                                                    <Path Style="{StaticResource SidebarIconBaseStyle}" Width="14" Height="14"
+                                                          Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                                          Data="M 3,4.5 H 13 M 6.5,4.5 V 3 H 9.5 V 4.5 M 4.5,4.5 L 5,13 H 11 L 11.5,4.5"/>
+                                                </Button>
+                                                <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
+                                                           Foreground="{DynamicResource PrimaryTextBrush}"
+                                                           AutomationProperties.Name="{Binding Title}"/>
+                                            </DockPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                    </DockPanel>
+                </Border>
+            </Popup>
+        </Grid>
+
         <!-- ============ 左侧栏 ============ -->
-        <Border Grid.Column="0" Background="{DynamicResource SidebarBackgroundBrush}"
+        <Border Grid.Row="1" Grid.Column="0" Background="{DynamicResource SidebarBackgroundBrush}"
                 BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,0,1,0">
             <Grid Margin="12,10,12,12">
                 <Grid.RowDefinitions>
@@ -400,7 +624,7 @@
         </Border>
 
         <!-- ============ 右侧主区 ============ -->
-        <Grid Grid.Column="1" Margin="14">
+        <Grid Grid.Row="1" Grid.Column="1" Margin="14">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="Auto"/>

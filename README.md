@@ -58,7 +58,7 @@
 - 默认种子：工作 / 生活 / 学习（保留用户现有分类为一级）
 
 ### 主题与托盘
-- 顶栏「浅色｜深色」双态分段切换（太阳/月亮图标 + 当前项高亮）并持久化；标题栏随主题换色（DWM 沉浸式深色）
+- 顶栏「浅色｜深色」双态分段切换（太阳/月亮图标 + 当前项高亮）并持久化；**自绘标题栏**（WindowChrome：自画最小化/最大化/关闭 + 便签入口）整条随主题换色
 - 点关闭 → 隐藏到系统托盘常驻（首次气泡引导）；双击恢复；右键「打开 / 打开数据文件夹 / 加载演示数据（演示态为 返回我的数据 + 重置演示数据）/ 退出」
 - 退出 / 注销时数据同步落盘
 
@@ -75,6 +75,14 @@
 - 演示态窗口标题加「（演示数据）」后缀、托盘 tooltip 同步标识；演示内改动（勾选/新增/删除）保留在演示目录，托盘「重置演示数据」一键回初始教学态
 - 模式跨重启保持（真实目录 `.demo-mode` 标记文件）；演示目录自有设置，主题/视图等偏好与真实数据不共用
 - 模态对话框打开时禁止切换，防对话框确定写回旧数据源
+
+### 桌面便签
+- **一签一窗、多窗并存**：非模态小窗、自由文本就地编辑、无完成语义；**可选标题**（编辑区顶部单行框，留空回退正文首行）；拖顶条移动、拖右下角缩放、图钉切换置顶；位置/尺寸/置顶逐签持久化，再开还原（换显示器越界自动夹紧回虚拟屏幕）
+- 入口：**自绘标题栏**便签按钮（折角图标 + 计数徽标，有签淡蓝底蓝字）→ 按钮正下方下拉弹层（行 + 新建 + 空态），点行开窗、行内垃圾桶删除；托盘右键「便签」子菜单列各签标题快速打开 + 新建
+- **一键转任务**：工具条按钮开编辑对话框预填（有标题：标题=便签标题、备注=全文；无标题：标题=首行、备注=其余行），「同时删除这条便签」勾选（默认不勾）决定便签去留；主窗隐藏时先恢复主窗
+- 关窗 = 便签保留（列表/托盘再开）；删除需确认；便签独立 `notes.json`，**永不进任务列表/计数/日历/月度导出**
+- 演示模式注入 2 条教学便签；演示/真实切换关闭所有便签窗并按目录重载；重置演示数据连便签一起重置
+- v1 不做：富文本、便签颜色、提醒、同步、拖拽排序、启动自动重开上次的窗
 
 ---
 
@@ -170,12 +178,13 @@ dotnet build Taskly.csproj -c Release # Release
 | tasks.json | 任务（含开始/截止/删除时间等） |
 | categories.json | 两级分类（ParentId）与排序 |
 | settings.json | 主题、视图、托盘提示、侧栏折叠状态等偏好 |
+| notes.json | 桌面便签（可选标题 + 文本 + 窗口几何/置顶态） |
 
 - 原子写入（临时文件 + Replace），写入失败自动重试
 - 文件损坏时自动备份为 `*.corrupt-时间戳` 并以空数据启动，不会崩溃
-- 一键打开：托盘右键「打开数据文件夹」用资源管理器打开本目录，换机时拷走三个文件
-- 备份 = 拷走这三个文件；各机器数据独立，互不影响
-- 演示模式用独立沙盒目录 `%AppData%\TasklyDemo\`（同三文件结构），与真实数据隔离；真实目录 `.demo-mode` 标记文件记录当前模式（跨重启保持）
+- 一键打开：托盘右键「打开数据文件夹」用资源管理器打开本目录，换机时拷走四个 JSON
+- 备份 = 拷走这四个文件；各机器数据独立，互不影响
+- 演示模式用独立沙盒目录 `%AppData%\TasklyDemo\`（同四文件结构），与真实数据隔离；真实目录 `.demo-mode` 标记文件记录当前模式（跨重启保持）
 
 ---
 
@@ -183,18 +192,21 @@ dotnet build Taskly.csproj -c Release # Release
 
 ```
 Taskly/
-├── Models/            POCO：TodoItem / Category / AppSettings
+├── Models/            POCO：TodoItem / Category / AppSettings / Note（便签+窗口几何）
 ├── Services/          DataStore(JSON 门面) / JsonStorage / ReminderService /
 │                      TrayService / ThemeService / MonthlyExportService / TimeInput /
 │                      QuickAddInput（快速添加自然语言日期时间解析）/
 │                      DemoDataSeed（演示数据种子，相对今天动态生成）/
+│                      NoteService（便签窗口生命周期）/
 │                      CategoryPalette（一级分类配色，侧栏与编辑对话框共用）
 ├── ViewModels/        MainViewModel / CalendarViewModel / QuadrantViewModel /
-│                      DayViewModel / TodoItemViewModel / CategoryViewModel / ViewModelBase / RelayCommand
+│                      DayViewModel / TodoItemViewModel / CategoryViewModel / NoteRow /
+│                      ViewModelBase / RelayCommand
 ├── Converters/        优先级色点 / 日期友好文本 / 格子时间(按日换算) 等
-├── Views/             TaskEditDialog / CategoryManageDialog / CategoryOption
+├── Views/             TaskEditDialog / CategoryManageDialog / ExportMonthDialog /
+│                      NoteWindow / CategoryOption
 ├── Themes/            Light.xaml / Dark.xaml（同名画刷键）/ Controls.xaml（隐式样式 + 侧栏、分段控件等具名样式）
-├── MainWindow.xaml    列表 / 日历 / 四象限三视图主界面（回收站为列表形态）
+├── MainWindow.xaml    自绘标题栏（便签入口+最小化/最大化/关闭）+ 列表/日历/四象限三视图主界面（回收站为列表形态）
 ├── App.xaml(.cs)      组合根与生命周期（托盘常驻、退出落盘）
 ├── docs/screenshots/  README 配图（脱敏演示数据）
 └── app.ico            应用图标（16–256 多尺寸）
@@ -215,6 +227,7 @@ Taskly/
 - 「无」为 v1.1 新增的优先级档，存量任务档位不变；新建任务默认仍为「中」
 - 旧版 exe 读含 `recurrence` 字段的新 tasks.json 会因枚举不识别走损坏备份+空启动，**勿新旧版本混用同一数据目录**
 - v1 不做：拖拽改期、拖拽卡片换象限、周视图、农历/节假日、单实例防双开、开机自启、窗口位置记忆
+- 便签 v1 不做：富文本、颜色、提醒、同步、拖拽排序、启动自动重开上次的窗；旧演示目录有任务无 notes.json 时不补种教学便签，「重置演示数据」可得
 
 ## 维护备忘（踩过的坑）
 
@@ -224,3 +237,4 @@ Taskly/
 - Win10 DWM 标题栏换色需 `SetWindowPos(FRAMECHANGED)` + `InvalidateRect/UpdateWindow` + `WM_NCACTIVATE` 强制完整重组
 - net48 无 record/init/DateOnly/Range/x:Bind；含中文的 PowerShell 脚本需 UTF-8 BOM
 - 依赖属性的本地值优先级高于 Style 触发器：要由 DataTrigger 控制的属性（如 Margin）默认值须写在 Style 里，不能直接写在元素上
+- 实机 UIA 自测的坑与可复用脚本见 `UIA_TEST_GUIDE.md`（`docs/uia-test/test.ps1` 32 项回归；托盘/MessageBox/Popup 定位手法与 PS 编码坑）

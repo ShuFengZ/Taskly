@@ -1,6 +1,8 @@
+using System;
 using System.ComponentModel;
 using System.IO;
 using System.Windows;
+using Taskly.Models;
 using Taskly.Services;
 using Taskly.ViewModels;
 
@@ -16,8 +18,12 @@ namespace Taskly
         private DataStore? _data;
         private TrayService? _tray;
         private ReminderService? _reminder;
+        private NoteService? _notes;
         private bool _isDemo;
         private string _baseTitle = string.Empty;
+
+        /// <summary>便签服务（VM/弹层行命令访问点）；演示切换时随 DataStore 重建。</summary>
+        public NoteService? Notes => _notes;
 
         /// <summary>演示模式标记：放真实目录，启动时先读它再定数据目录（跨重启保持上次模式）。</summary>
         private static string DemoModeMarker => Path.Combine(DataStore.RealDirectory, ".demo-mode");
@@ -30,6 +36,8 @@ namespace Taskly
             _data.Load();
             if (_isDemo) DemoDataSeed.SeedIfEmpty(_data);
             ThemeService.Apply(_data.Settings.Theme);
+            // 先于主窗/VM 创建：VM 构造时订阅 NotesChanged 推送刷新侧栏内联分组
+            _notes = new NoteService(_data);
 
             _tray = new TrayService(ShowMainWindow, RequestExit, OpenDataFolder, ToggleDemo, ResetDemo);
             _tray.Initialize();
@@ -47,11 +55,18 @@ namespace Taskly
 
             _reminder = new ReminderService(_data, _tray);
             _reminder.Start();
+
+            // provider 读字段而非捕获实例：演示切换后子菜单自动指向新数据源
+            _tray.SetNoteMenu(
+                () => _notes?.Notes ?? Array.Empty<Note>(),
+                id => _notes?.OpenNote(id),
+                () => _notes?.CreateNote());
         }
 
         protected override void OnExit(ExitEventArgs e)
         {
             _reminder?.Stop();
+            _notes?.CloseAll(); // OnClosing 回写几何 → 随后 Flush 落盘
             _data?.Flush();
             _tray?.Dispose();
             base.OnExit(e);
@@ -59,6 +74,7 @@ namespace Taskly
 
         protected override void OnSessionEnding(SessionEndingCancelEventArgs e)
         {
+            _notes?.CloseAll();
             _data?.Flush();
             base.OnSessionEnding(e);
         }
@@ -78,7 +94,7 @@ namespace Taskly
             Shutdown();
         }
 
-        /// <summary>托盘菜单：资源管理器打开数据目录（演示态即演示目录），换机时拷走三个 JSON。</summary>
+        /// <summary>托盘菜单：资源管理器打开数据目录（演示态即演示目录），换机时拷走四个 JSON。</summary>
         public void OpenDataFolder()
         {
             if (_data == null) return;
@@ -143,11 +159,13 @@ namespace Taskly
         {
             if (_data == null || MainWindow == null) return;
             _reminder?.Stop();
+            _notes?.CloseAll(); // 旧窗先关：几何写回旧 note 对象
             _data.Flush();
             var next = new DataStore(directory);
             next.Load();
             if (seedIfEmpty) DemoDataSeed.SeedIfEmpty(next);
             _data = next;
+            _notes = new NoteService(next);
             _isDemo = directory != null;
             ThemeService.Apply(_data.Settings.Theme);
             MainWindow.DataContext = new MainViewModel(_data);

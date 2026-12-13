@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Drawing.Drawing2D;
 using System.Runtime.InteropServices;
 using System.Windows;
@@ -27,6 +28,10 @@ namespace Taskly.Services
         private WinForms.ToolStripMenuItem? _exitItem;
         private WinForms.ToolStripMenuItem? _demoItem;
         private WinForms.ToolStripMenuItem? _resetItem;
+        private WinForms.ToolStripMenuItem? _notesItem;
+        private Func<IReadOnlyList<Note>>? _notesProvider;
+        private Action<Guid>? _openNote;
+        private Action? _newNote;
         private bool _demoMode;
 
         public TrayService(Action showMainWindow, Action exitRequested, Action openDataFolder,
@@ -51,6 +56,8 @@ namespace Taskly.Services
             _exitItem = new WinForms.ToolStripMenuItem("退出", null, (s, e) => _exitRequested());
             menu.Items.Add(_openItem);
             menu.Items.Add(_folderItem);
+            _notesItem = new WinForms.ToolStripMenuItem("便签");
+            menu.Items.Add(_notesItem);
             menu.Items.Add(new WinForms.ToolStripSeparator());
             menu.Items.Add(_demoItem);
             menu.Items.Add(_resetItem);
@@ -63,6 +70,7 @@ namespace Taskly.Services
                     ? Drawing.Color.FromArgb(232, 232, 234)
                     : Drawing.Color.FromArgb(31, 35, 40);
                 RefreshMenuImages();
+                RebuildNotesMenu();
             };
 
             _notifyIcon = new WinForms.NotifyIcon
@@ -128,13 +136,15 @@ namespace Taskly.Services
             _menuImages = new[]
             {
                 CreateOpenImage(), CreateFolderImage(theme), CreateExitImage(theme),
-                CreateDemoImage(theme), CreateReturnImage(theme), CreateResetImage(theme)
+                CreateDemoImage(theme), CreateReturnImage(theme), CreateResetImage(theme),
+                CreateNoteImage(theme)
             };
             _menuImagesTheme = theme;
             if (_openItem != null) _openItem.Image = _menuImages[0];
             if (_folderItem != null) _folderItem.Image = _menuImages[1];
             if (_exitItem != null) _exitItem.Image = _menuImages[2];
             if (_resetItem != null) _resetItem.Image = _menuImages[5];
+            if (_notesItem != null) _notesItem.Image = _menuImages[6];
             ApplyDemoItemImage();
             if (old != null) foreach (var bmp in old) bmp.Dispose();
         }
@@ -153,6 +163,45 @@ namespace Taskly.Services
         {
             if (_demoItem == null || _menuImages == null) return;
             _demoItem.Image = _demoMode ? _menuImages[4] : _menuImages[3];
+        }
+
+        /// <summary>App 启动时注入一次；provider 闭包读 App 字段，演示切换后自动指向新数据源。</summary>
+        public void SetNoteMenu(Func<IReadOnlyList<Note>> notesProvider, Action<Guid> openNote, Action newNote)
+        {
+            _notesProvider = notesProvider;
+            _openNote = openNote;
+            _newNote = newNote;
+        }
+
+        /// <summary>每次 Opening 重建便签子菜单（拉模型：增删/改标题/切换模式全自动覆盖，无需推送同步）。</summary>
+        private void RebuildNotesMenu()
+        {
+            if (_notesItem == null || _notesProvider == null) return;
+            for (var i = _notesItem.DropDownItems.Count - 1; i >= 0; i--)
+            {
+                var old = _notesItem.DropDownItems[i];
+                _notesItem.DropDownItems.RemoveAt(i);
+                old.Dispose();
+            }
+            var notes = _notesProvider();
+            if (notes.Count == 0)
+            {
+                _notesItem.DropDownItems.Add(new WinForms.ToolStripMenuItem("(无便签)") { Enabled = false });
+            }
+            else
+            {
+                foreach (var note in notes)
+                {
+                    var id = note.Id; // 闭包捕获局部，防 foreach 变量复用
+                    var item = new WinForms.ToolStripMenuItem(note.DisplayTitle(), null, (s, e) => _openNote?.Invoke(id))
+                    {
+                        ToolTipText = note.DisplayTitle(60)
+                    };
+                    _notesItem.DropDownItems.Add(item);
+                }
+            }
+            _notesItem.DropDownItems.Add(new WinForms.ToolStripSeparator());
+            _notesItem.DropDownItems.Add(new WinForms.ToolStripMenuItem("新建便签", null, (s, e) => _newNote?.Invoke()));
         }
 
         private static Drawing.Color MenuStroke(AppTheme theme)
@@ -304,6 +353,35 @@ namespace Taskly.Services
                         new Drawing.PointF(1.6f, 7f),
                         new Drawing.PointF(3.7f, 5.5f),
                         new Drawing.PointF(3.5f, 8.1f)
+                    });
+                }
+            }
+            return bmp;
+        }
+
+        /// <summary>便签：折角便签线绘。</summary>
+        private static Drawing.Bitmap CreateNoteImage(AppTheme theme)
+        {
+            var bmp = new Drawing.Bitmap(16, 16);
+            using (var g = Drawing.Graphics.FromImage(bmp))
+            {
+                g.SmoothingMode = SmoothingMode.AntiAlias;
+                using (var pen = MenuPen(theme))
+                {
+                    g.DrawLines(pen, new[]
+                    {
+                        new Drawing.PointF(3f, 2.5f),
+                        new Drawing.PointF(13f, 2.5f),
+                        new Drawing.PointF(13f, 10.5f),
+                        new Drawing.PointF(10.5f, 13f),
+                        new Drawing.PointF(3f, 13f),
+                        new Drawing.PointF(3f, 2.5f)
+                    });
+                    g.DrawLines(pen, new[]
+                    {
+                        new Drawing.PointF(10.5f, 13f),
+                        new Drawing.PointF(10.5f, 10.5f),
+                        new Drawing.PointF(13f, 10.5f)
                     });
                 }
             }

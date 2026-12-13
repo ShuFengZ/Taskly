@@ -97,6 +97,11 @@
                   AutomationProperties.AutomationId="RecurrenceBox"
                   ToolTip="完成时自动生成下一次任务"/>
 
+        <!-- 仅便签转任务路径显示（offerDeleteNote），通用编辑路径恒隐藏 -->
+        <CheckBox x:Name="DeleteNoteCheck" Content="同时删除这条便签（删除后无法恢复）"
+                  Visibility="Collapsed" Margin="0,12,0,0"
+                  AutomationProperties.AutomationId="DeleteNoteCheck"/>
+
         <TextBlock x:Name="ErrorText" Foreground="{DynamicResource DangerBrush}" TextWrapping="Wrap"
                    Visibility="Collapsed" Margin="0,10,0,0"/>
 

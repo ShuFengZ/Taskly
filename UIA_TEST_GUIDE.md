@@ -1,0 +1,96 @@
+# Taskly 实机 UIA 自测指南（踩坑备忘）
+
+> 供 AI 助手/后续会话执行「自己跑一遍实机测试」时直接调用，避免重踩本会话踩过的坑。
+> 配套资产：`docs/uia-test/test.ps1` + `names.json`（32 项端到端回归，受 git 跟踪；运行时数据/截图在 gitignore 的 `obj/notetest/`）、`obj/shots/src`（数据重定向测试副本，本地按 §0 重建）。
+> 推送流程另见 `GIT_PUSH_GUIDE.md`；README 截图重拍的安全做法同源（不碰真实 AppData）。
+
+---
+
+## 0. 安全前置（先读，避免污染用户数据）
+
+1. **绝不直接跑真实 exe 做写操作测试**。套路：源码拷到 `obj/shots/src`，给副本 `Services/DataStore.cs` 打环境变量补丁后单独构建：
+   - `RealDirectory => Environment.GetEnvironmentVariable("TASKLY_DATA_DIR") ?? %AppData%\Taskly`
+   - `DemoDirectory => env 存在时 env + "-demo"`（**演示目录也要重定向**，否则演示切换会写真实 `TasklyDemo`）
+   - 副本可另加 `TASKLY_SAVE_LOG` 保存/生命周期日志（SaveNotes 与 NoteService 各操作 append 一行：时间+目录+note id+首行），排查跨目录写穿时开。
+2. **生产代码改动后同步副本**：只拷改动的生产文件过去，**不要覆盖副本的 DataStore.cs**（补丁在里面）。改完副本要重新 build。
+3. 测试前 `tasklist | grep -i taskly`：用户真实实例可能在跑 → 托盘图标同名会歧义；测试进程一律按 `Process.Path -eq 副本exe` 识别与清理，**不杀用户进程**。
+4. 测试结束清理：只杀副本进程、收起托盘溢出区、删临时 ps1；用时间戳核对真实 `%AppData%\Taskly` 未被写入（用户自己手动试用留下的文件属正常，别误删）。
+
+## 1. PowerShell / bash 层（本会话最耗时的坑）
+
+| 坑 | 现象 | 对策 |
+|---|---|---|
+| **PS 5.1 按 ANSI/GBK 读无 BOM 的 UTF-8 ps1** | 中文注释的 GBK 尾字节可能是 `0x5C`/`0x60`（反斜杠/反引号）→ 行 continuation 吞掉换行 → 报「意外的 `}`」且行号看似无辜 | **脚本只写 ASCII**；中文名字/文案放 `names.json`，`Get-Content -Raw -Encoding UTF8 \| ConvertFrom-Json` 读入 |
+| bash 内联 `powershell -Command "...$_..."` | `$_`/`$z`/反引号被 bash 展开吃掉 → 解析错误 | 一律 Write 成 ps1 再 `-File` 执行 |
+| 控制台中文乱码 | 输出 `ǩ` 等 | 只是 codepage 问题，**不是数据坏**；比对用 hex 码点（`'{0:x4}' -f [int]$_`）或读文件 |
+| `Add-Type -Path xxx.exe` | 报「不支持 .EXE 扩展名」 | `[Reflection.Assembly]::LoadFrom()`（先 Load Newtonsoft 再 Load exe） |
+| 无头环境无消息泵 | `RequestSave*` 的 DispatcherTimer 永不 tick | 无头校验只走 `SaveNotes/SaveTasks/Flush` 立即路径 |
+| scriptblock 里用脚本级类型变量静态访问（`$TS::Descendants`） | 经 helper 函数 `& $fn` 调用时偶发解析为 null → 「scope 值 null」 | scriptblock 内一律写全类型字面量 `[System.Windows.Automation.TreeScope]::Descendants` |
+
+## 2. UIA 元素定位坑
+
+- **Border/Grid 无 automation peer**：Name 挂在 TextBlock/Button/CheckBox 等有 peer 的元素上（仓库 XAML 已照做）。
+- **TogglePattern 不触发 ButtonBase.Click**：ToggleButton、开弹层的按钮用**真实鼠标点击**（SetCursorPos + mouse_event）；普通 WPF Button 的 InvokePattern 可用。
+- **Popup（StaysOpen=False）**：focus 变化/外部点击即关；截图用静默 CopyFromScreen（不做 SetFocus）；开弹层走 Click handler 而非 IsChecked 绑 IsOpen。
+- **模态期间弹层 HWND 可能仍 visible**（模态自己的消息泵不处理 WPF 异步关闭）→ 同名搜索会命中弹层行而非对话框（见下条同名坑）。
+- **同名陷阱（本会话三连）**：
+  1. 主窗口 Title == 托盘 tooltip 文本（`Taskly - 个人待办`）→ root 按 Name 搜会命中主窗口；
+  2. 侧栏「便签」按钮 Name == 托盘子菜单项 Name；
+  3. 弹层行删除按钮 Name == MessageBox 标题（`删除便签`）。
+  对策：按 ControlType/ClassName/HWND 范围约束（托盘菜单只搜 `WindowsForms10*` 窗口；MessageBox 只认 `#32770`）。
+- **Win32 MessageBox**：类 `#32770`；按钮 UIA ControlType 是 **Pane**（ClassName=Button）、**不支持 InvokePattern** → `FindAll(TrueCondition)` 后按 `ClassName -eq 'Button'` 挑，再真实鼠标点击；Yes 文案随 **OS 语言**（`是(Y)` / `Yes`），两者都匹配。
+- **父树 FindFirst 拿到的元素是代理**：对其 FindAll 可能返回空 → 用 `EnumWindows` 找进程顶层 HWND，`AutomationElement.FromHandle(该hwnd)` 取根再搜（MessageBox/菜单/弹层都适用）。
+- **演示切换（DataContext 重建）后弹层 HWND 对 UIA 不可见**但渲染完全正常 → 别死磕 UIA：改走托盘子菜单标题断言 + 截图目检双证。
+- **自绘标题栏（WindowChrome）三坑**：① caption 内按钮必须 `WindowChrome.IsHitTestVisibleInChrome="True"`，否则点击被拖动区吞掉；② `SystemCommands.Minimize/CloseWindowCommand` 绑定在本环境不触发（原因未明），改 code-behind Click handler 确定性执行；③ 关闭=隐藏到托盘后，**Win32 ShowWindow 覆盖不了 WPF Visibility.Hidden**（SW_RESTORE/SW_SHOW 都无效或不等价），恢复必须走应用自身路径（托盘单击 → `window.Show()`）。
+- **图标裁切**：`SidebarIconBaseStyle` 是 `Stretch=None`、路径坐标绝对值（垃圾桶到 13+描边≈13.75）；Path 布局槽小于坐标范围即裁切（12×12 槽垃圾桶只显示一半，用户截图报过）。槽须 ≥ 坐标最大值+描边/2（垃圾桶 14×14）；改图标尺寸先核 Data 坐标范围。目检截图时留意小图标完整性。
+- **空 ItemsControl 无 UIA 实体**：断言折叠/展开别拿空列表的 AutomationId 当代理（展开态也不在树里）；用空态文案或行标题当代理。
+- **推送刷新的订阅时机**：列表刷新从拉（打开时重建）改推（service 事件）时，**service 必须先于 VM 构造创建**，否则订阅静默落空、列表恒空且无任何报错。本会话 NoteService 原在 OnStartup 主窗之后创建，移到主窗前才修复。便签弹层已移除（改侧栏内联分组），「残留弹层旧行闭包」坑随之消失；月份菜单等其余 Popup 仍适用上面各条。
+
+## 3. 托盘（Win10 19045 本机特性，最绕的一段）
+
+- **托盘工具栏子节点不暴露给 UIA**（可见区与溢出区的 ToolbarWindow32 都 children=0）；**hover 也不出 tooltip**（本机疑似第三方 shell 改造，root 有 SOUIHOST 窗口）→ tooltip 扫描法无效。
+- 溢出开关 = `TrayNotifyWnd` 下**空名字、class=Button 的 Pane**；class=TrayButton 的两个 Pane 是「任务视图」「操作中心」，别点错。
+- 可行打法（test.ps1 `Open-TrayMenu`）：
+  1. 开溢出（chevron）；
+  2. 溢出区网格逐格**右键**（pitch≈32、offset≈16；可见区 pitch≈24），每格后检测**自家菜单**：`WindowsForms10*` HWND 里含已知菜单项名；
+  3. 命中即缓存坐标复用；点错别家菜单用 Esc 关。
+- **点溢出区图标后溢出面板会关闭** → 缓存坐标下次右键落空：右键后先验证菜单出现，没出现就重开溢出再试原坐标，仍失败才全量重扫。
+- **右键扫描的安全约束（用户投诉过桌面右键菜单乱弹）**：Esc 关别家菜单时会**连溢出面板一起关**，下一格右键就落桌面/任务栏 → 弹桌面右键菜单。约束：每次右键前 `Ensure-Overflow` 确认面板开着，且坐标落在溢出工具栏矩形内（缓存坐标也要复核）；只扫溢出区格子，不扫可见任务栏区。
+- 子菜单展开用 ExpandCollapsePattern（失败 fallback 点击）；展开+UIA 树刷新可能慢 → 等待 ≥5s 并重试 Expand。
+- 退出落盘（Flush）验证要在 **800ms 防抖窗口内**完成「SetValue→右键→点退出」：用缓存坐标快路径（~350ms）；慢路径只证明退出、不证明 Flush。
+
+## 4. 时序 / 几何 / 截图
+
+- 防抖 800ms：编辑后等 ≥1s 再读 json 断言。
+- 前台锁：`SetForegroundWindow` 可能被拒 → UIA `SetFocus()` + `GetForegroundWindow` 校验后再 CopyFromScreen；截完把鼠标移开避免 hover/tooltip 入镜。
+- DPI：PS 侧 `SetProcessDPIAware()`；WPF 存的是 DIP，与 SetWindowPos 的像素比较要除 `Graphics.DpiX/96`。
+- 置顶断言：`GetWindowLong(hwnd, -20) & 0x8`。
+- **截图逐张目检**（历史教训：漏复核被用户发现）；Read 每张 PNG 确认渲染而非只看断言。
+- 环境偶发干扰（用户动鼠标/ shell 慢）会造成 tray 链路偶发失败：失败先复跑一次再定性，别急着改生产代码。
+
+## 5. 回归资产与运行方式
+
+```bash
+# 32 项端到端（caption 三键/下拉/编辑/标题/置顶/几何/关开还原/转任务两路/删除确认/托盘子菜单/演示切换/主题/关闭隐藏/退出Flush）
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File docs\uia-test\test.ps1
+# 期望尾行 FAILS=0；截图在 obj/notetest/out/，逐张 Read 目检
+# 跨目录写穿排查：设 TASKLY_SAVE_LOG 后看 savelog.txt（data 与 data-demo 的 SAVE/TEXT/OPEN/CREATE 应完全隔离）
+```
+
+- 阶段：S1 **caption 三键**（最小化→恢复/最大化切换/关闭隐藏留到 S12b 托盘单击恢复）+ 空下拉 → S2 新建+编辑+标题 → S3 置顶 → S4 几何 → S5 关窗保留 → S6 开下拉**点行标题**再开还原 → S7 转任务勾删 → S8 转任务保留 → S9 下拉**行内垃圾桶**删除确认 → S10 托盘子菜单 → S11 演示切换（**caption 徽标计数**断言，弹层换 DataContext 后 UIA 失明）→ S12 深色+caption 截图+托盘子菜单开「新便签」 → S12b 关闭隐藏→托盘单击恢复 → S13 退出 Flush。
+- 无头快速校验（存储/种子/DisplayTitle 回退链）：LoadFrom 编译产物 + 临时目录，断言 roundtrip、null 键省略、损坏备份、种子幂等、截断与回退。
+- 副本与生产的差异清单（保持最小）：DataStore 环境变量重定向 + 可选保存日志；NoteService 可选生命周期日志。其余文件与生产一致。
+
+## 6. 症状速查
+
+| 症状 | 真因 | 解法 |
+|---|---|---|
+| ps1 报「意外的 }」行号无辜 | 中文注释 GBK 尾字节 continuation | 脚本 ASCII 化，中文进 json |
+| 「scope 值 null」 | scriptblock 内类型变量静态访问 | 全类型字面量 |
+| MessageBox 按钮找不到/Invoke 报不支持 | ControlType=Pane、无 InvokePattern | TrueCondition+ClassName 挑+鼠标点 |
+| 确认框「找到了」但按钮列表空 | 父树代理元素 / 命中弹层同名行 | 自有 HWND 取根 + #32770 约束 |
+| 托盘搜索命中主窗口 | Title==tooltip 同名 | ControlType/菜单 HWND 约束 |
+| 托盘菜单时灵时不灵 | 溢出面板点图标即关 / 子菜单刷新慢 | 验证+重开溢出重试；等待≥5s |
+| 演示切换后弹层搜不到 | UIA 对换 DataContext 后的弹层 HWND 失明 | 托盘标题断言+截图双证 |
+| 演示目录混入真实文本 | 测试点到残留弹层旧行（旧 service 闭包） | 开弹层前 Esc；应用侧无需改 |
+| 几何断言差一个比例 | DPI DIP vs 像素 | 除 DpiX/96 |

@@ -49,6 +49,40 @@ namespace Taskly
             MonthMenuPopup.IsOpen = false;
         }
 
+        /// <summary>标题栏便签按钮：重建行后开下拉弹层（普通 Button+Click，绕开 ToggleButton 回弹坑）。</summary>
+        private void OnNotesMenuClick(object sender, RoutedEventArgs e)
+        {
+            if (DataContext is MainViewModel vm) vm.RefreshNoteRows();
+            NotesPanel.DataContext = DataContext; // Popup 子树断链，手动接根 VM
+            NotesPopup.IsOpen = true;
+        }
+
+        /// <summary>弹层行项点击后收起（Click 先于 Command：先收弹层再开窗/确认框）。</summary>
+        private void OnNotesMenuItemClick(object sender, RoutedEventArgs e) => NotesPopup.IsOpen = false;
+
+        /// <summary>标题栏最大化/还原切换（图标 glyph 由 WindowState 触发器换）。</summary>
+        private void OnCaptionMaxClick(object sender, RoutedEventArgs e)
+            => WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
+
+        private void OnCaptionMinClick(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
+
+        /// <summary>关闭走 Closing → 隐藏到托盘（App.HandleMainWindowClosing）。</summary>
+        private void OnCaptionCloseClick(object sender, RoutedEventArgs e) => Close();
+
+        /// <summary>便签行 body 点击 = 开窗（删除按钮自身处理事件，不触发行点击；照任务卡选中同款判定）。</summary>
+        private void OnNoteRowMouseDown(object sender, MouseButtonEventArgs e)
+        {
+            if (e.ChangedButton != MouseButton.Left) return;
+            var border = sender as Border;
+            var source = e.OriginalSource as DependencyObject;
+            while (source != null && source != border)
+            {
+                if (source is System.Windows.Controls.Primitives.ButtonBase) return;
+                source = System.Windows.Media.VisualTreeHelper.GetParent(source);
+            }
+            if (border?.DataContext is NoteRow row) row.OpenCommand.Execute(null);
+        }
+
         /// <summary>双击一级分类行 = 展开/折叠（与箭头按钮等效）；其余行无副作用。
         /// 用 Preview 隧道事件：ListBoxItem 内部会把 MouseLeftButtonDown 标记 Handled。</summary>
         private void OnCategoryItemMouseDown(object sender, MouseButtonEventArgs e)
