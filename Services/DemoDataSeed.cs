@@ -51,6 +51,8 @@ namespace Taskly.Services
                     "跨天事件出现在覆盖到的每个日历格：首日标开始、中间日标「续」、末日标结束"),
                 Task("补交上周周报（过期示例）", TodoPriority.High, today.AddDays(-3).AddHours(18), null, daily.Id,
                     "过期红色「已过期N天」；月份菜单「今天的事」会收进过期未完成"),
+                Task("补交上月发票（过期但今天完成示例）", TodoPriority.Medium, today.AddDays(-2).AddHours(18), null, daily.Id,
+                    "过期结转今天勾选完成：留在今天列表沉底、计入今日进度；历史迟完成不入今天的账", completedAt: today.AddHours(10)),
                 Task("回复客户邮件", TodoPriority.Medium, today.AddHours(17), null, daily.Id),
                 Task("晚间跑步 3 公里", TodoPriority.Low, today.AddHours(20), null, health.Id),
                 Task("早间站会（工作日重复）", TodoPriority.Low, today.AddHours(9.75), today.AddHours(9.5), daily.Id,

@@ -853,4 +853,32 @@
         </Style.Triggers>
     </Style>
 
+    <!-- 今日进度连续条（任务数 >20 时替代分段条）：圆角轨道 + 左对齐填充；显隐由 VM 态驱动 -->
+    <Style x:Key="TodayProgressBarStyle" TargetType="ProgressBar">
+        <Setter Property="Width" Value="120"/>
+        <Setter Property="Height" Value="6"/>
+        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="Visibility" Value="Collapsed"/>
+        <Setter Property="Background" Value="{DynamicResource TodayTrackBrush}"/>
+        <Setter Property="Foreground" Value="{DynamicResource TodayFillBrush}"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ProgressBar">
+                    <Border Background="{TemplateBinding Background}" CornerRadius="3">
+                        <Grid>
+                            <Border x:Name="PART_Track"/>
+                            <Border x:Name="PART_Indicator" HorizontalAlignment="Left"
+                                    Background="{TemplateBinding Foreground}" CornerRadius="3"/>
+                        </Grid>
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding TodayUseContinuousBar}" Value="True">
+                <Setter Property="Visibility" Value="Visible"/>
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+
 </ResourceDictionary>

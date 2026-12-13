@@ -145,6 +145,60 @@ namespace Taskly.ViewModels
         /// <summary>下拉菜单里「全部月份」项是否为当前选中（非今天态且未锁月）。</summary>
         public bool IsAllMonthsScope => !_todayScope && _listMonth == null;
 
+        // ---------- 今日进度卡（仅今天态显示；今日账本口径，与列表完全镜像） ----------
+        /// <summary>分段条上限：超过转连续条，避免格数过多碎成渣。</summary>
+        private const int TodaySegmentCap = 20;
+        private int _todayDone;
+        private int _todayTotal;
+        private int _todayOverdue;
+        private IReadOnlyList<bool> _todaySegments = Array.Empty<bool>();
+
+        public int TodayProgressDone => _todayDone;
+        public int TodayProgressTotal => _todayTotal;
+        public string TodayRemainingText => $"剩余 {_todayTotal - _todayDone} 项";
+        public string TodayOverdueText => $"逾期 {_todayOverdue} 项";
+        public bool TodayHasOverdue => _todayOverdue > 0;
+        public bool TodayHasTasks => _todayTotal > 0;
+        public bool TodayUseContinuousBar => _todayTotal > TodaySegmentCap;
+        /// <summary>分段条数据（完成在前）：一任务一格；连续条态为空集。</summary>
+        public IReadOnlyList<bool> TodaySegments => _todaySegments;
+
+        /// <summary>今日进度 = 今日账本的完成进度（与列表 IsTodayRelevant 同口径：今天到期/跨天今天/过期未完成/过期但今天完成）；
+        /// 跟随优先级/分类/搜索（复用 MatchesWith，状态传 0 不叠加），不跟状态与月份。仅今天态计算。
+        /// 分母=列表行数、分子=列表勾选数（全部状态态）；今天完成过期任务留在账里沉底，分数照涨，次日自动出账。</summary>
+        private void RefreshTodayProgress()
+        {
+            if (!_todayScope) return;
+            var now = DateTime.Now;
+            int total = 0, done = 0, overdue = 0;
+            foreach (var t in Tasks)
+            {
+                var m = t.Model;
+                if (!IsTodayRelevant(m)) continue;
+                if (!MatchesWith(t, 0, SelectedCategory, null, false)) continue;
+                total++;
+                if (m.IsCompleted) done++;
+                else if (m.DueDate.Value < now) overdue++;
+            }
+            _todayDone = done;
+            _todayTotal = total;
+            _todayOverdue = overdue;
+            _todaySegments = total <= TodaySegmentCap
+                ? Enumerable.Repeat(true, done).Concat(Enumerable.Repeat(false, total - done)).ToList()
+                : Array.Empty<bool>();
+            OnPropertyChanged(nameof(TodayProgressDone));
+            OnPropertyChanged(nameof(TodayProgressTotal));
+            OnPropertyChanged(nameof(TodayRemainingText));
+            OnPropertyChanged(nameof(TodayOverdueText));
+            OnPropertyChanged(nameof(TodayHasOverdue));
+            OnPropertyChanged(nameof(TodayHasTasks));
+            OnPropertyChanged(nameof(TodayUseContinuousBar));
+            OnPropertyChanged(nameof(TodaySegments));
+        }
+
+        /// <summary>跨午夜：今天口径/徽标随日期失效，整视图重算（ReminderService 跨天事件驱动）。</summary>
+        internal void OnDayChanged() => RefreshView();
+
         private void ShiftListMonth(int delta)
         {
             // 全部月份态下翻月：以当前月为锚（‹=上个月 / ›=下个月），点即重新锁月
@@ -712,10 +766,13 @@ namespace Taskly.ViewModels
             return true;
         }
 
-        /// <summary>今天口径：今天到期 / 跨天覆盖今天 / 过期未完成；已完成过期不复活，无截止日不入。</summary>
+        /// <summary>今天口径（今日账本）：今天到期 / 跨天覆盖今天 / 过期未完成 / 过期但今天完成；
+        /// 历史迟完成不入账（与今天无关），无截止日不入。进度卡与列表共用此口径，完全镜像。</summary>
         private static bool IsTodayRelevant(TodoItem t)
             => t.DueDate.HasValue
-                && (t.OccursOnDay(DateTime.Today) || (!t.IsCompleted && t.DueDate.Value < DateTime.Now));
+                && (t.OccursOnDay(DateTime.Today)
+                    || (t.DueDate.Value < DateTime.Now
+                        && (!t.IsCompleted || (t.CompletedAt.HasValue && t.CompletedAt.Value.Date == DateTime.Today))));
 
         /// <summary>月份归属：有截止日按日历同口径（跨天事件覆盖月都计）；
         /// 无截止任务不归月——列表/四象限恒显示（待办池），日历格子本就不显示故排除。</summary>
@@ -749,6 +806,7 @@ namespace Taskly.ViewModels
                 Calendar?.Refresh();
                 Quadrant?.Refresh();
                 UpdateCategoryCounts();
+                RefreshTodayProgress();
                 OnPropertyChanged(nameof(AllCount));
                 OnPropertyChanged(nameof(ActiveCount));
                 OnPropertyChanged(nameof(CompletedCount));

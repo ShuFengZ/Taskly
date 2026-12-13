@@ -842,6 +842,103 @@
                             </Style.Triggers>
                         </Style>
                     </StackPanel.Style>
+                    <!-- 今日进度卡：仅今天态显示、紧贴范围按钮左；分母稳定（过期已完成仍计入），
+                         跟随优先级/分类/搜索不跟状态；>20 任务分段条转连续条 -->
+                    <Border CornerRadius="6" Padding="10,4" Margin="0,0,8,0" VerticalAlignment="Center"
+                            Background="{DynamicResource TodayCardBackgroundBrush}"
+                            ToolTip="今日完成进度：今天到期 + 已过期 + 跨天覆盖今天（不论完成态）；跟随优先级/分类/搜索筛选">
+                        <Border.Style>
+                            <Style TargetType="Border">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsTodayScope}" Value="True">
+                                        <Setter Property="Visibility" Value="Visible"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Border.Style>
+                        <Grid>
+                            <TextBlock Text="今天暂无安排" FontSize="12" VerticalAlignment="Center"
+                                       Foreground="{DynamicResource TodayTextBrush}">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding TodayHasTasks}" Value="True">
+                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                            <StackPanel Orientation="Horizontal"
+                                        Visibility="{Binding TodayHasTasks, Converter={StaticResource BoolToVis}}">
+                                <TextBlock Text="完成进度" FontSize="12" VerticalAlignment="Center"
+                                           Foreground="{DynamicResource TodayTextBrush}"/>
+                                <TextBlock Margin="8,0,0,0" VerticalAlignment="Center"
+                                           AutomationProperties.AutomationId="TodayProgressFraction">
+                                    <Run Text="{Binding TodayProgressDone, Mode=OneWay}" FontSize="16" FontWeight="Bold"
+                                         Foreground="{DynamicResource TodayFillBrush}"/>
+                                    <Run Text=" / " FontSize="12" Foreground="{DynamicResource TodayTextBrush}"/>
+                                    <Run Text="{Binding TodayProgressTotal, Mode=OneWay}" FontSize="12"
+                                         Foreground="{DynamicResource TodayTextBrush}"/>
+                                </TextBlock>
+                                <ItemsControl Margin="10,0,0,0" VerticalAlignment="Center"
+                                              ItemsSource="{Binding TodaySegments}">
+                                    <ItemsControl.Style>
+                                        <Style TargetType="ItemsControl">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding TodayUseContinuousBar}" Value="True">
+                                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </ItemsControl.Style>
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <StackPanel Orientation="Horizontal"/>
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border Width="6" Height="6" CornerRadius="2" Margin="0,0,2,0">
+                                                <Border.Style>
+                                                    <Style TargetType="Border">
+                                                        <Setter Property="Background" Value="{DynamicResource TodayTrackBrush}"/>
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding}" Value="True">
+                                                                <Setter Property="Background" Value="{DynamicResource TodayFillBrush}"/>
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </Border.Style>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <ProgressBar Margin="10,0,0,0" VerticalAlignment="Center"
+                                             Style="{StaticResource TodayProgressBarStyle}"
+                                             Value="{Binding TodayProgressDone, Mode=OneWay}"
+                                             Maximum="{Binding TodayProgressTotal, Mode=OneWay}"/>
+                                <TextBlock Text="{Binding TodayRemainingText}" FontSize="12" Margin="10,0,0,0"
+                                           VerticalAlignment="Center" Foreground="{DynamicResource TodayTextBrush}"
+                                           AutomationProperties.AutomationId="TodayProgressRemaining"/>
+                                <TextBlock Text="{Binding TodayOverdueText}" FontSize="12" Margin="8,0,0,0"
+                                           VerticalAlignment="Center" Foreground="{DynamicResource DangerBrush}"
+                                           AutomationProperties.AutomationId="TodayProgressOverdue">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding TodayHasOverdue}" Value="True">
+                                                    <Setter Property="Visibility" Value="Visible"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                            </StackPanel>
+                        </Grid>
+                    </Border>
                     <!-- 今天态隐藏翻月与标题（今天不吃月份），只留范围按钮供退出 -->
                     <StackPanel Orientation="Horizontal">
                         <StackPanel.Style>

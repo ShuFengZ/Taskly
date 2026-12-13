@@ -17,5 +17,10 @@
     <SolidColorBrush x:Key="DangerBrush" po:Freeze="True" Color="#FF6B6B"/>
     <!-- 分段控件（优先级）选中格：在 HoverBrush 轨道上浮起的浅色片 -->
     <SolidColorBrush x:Key="SegmentSelectedBrush" po:Freeze="True" Color="#45474F"/>
+    <!-- 今日进度卡（薄荷绿系深色变体）：卡底 / 完成格与分数 / 未完成格 / 标签与剩余 -->
+    <SolidColorBrush x:Key="TodayCardBackgroundBrush" po:Freeze="True" Color="#263229"/>
+    <SolidColorBrush x:Key="TodayFillBrush" po:Freeze="True" Color="#5FBD8F"/>
+    <SolidColorBrush x:Key="TodayTrackBrush" po:Freeze="True" Color="#3B4A40"/>
+    <SolidColorBrush x:Key="TodayTextBrush" po:Freeze="True" Color="#9FBBA8"/>
 
 </ResourceDictionary>

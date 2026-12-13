@@ -12,6 +12,10 @@ namespace Taskly.Services
         private readonly TrayService _tray;
         private readonly DispatcherTimer _timer;
         private bool _firstTick = true;
+        private DateTime _lastDay = DateTime.Today;
+
+        /// <summary>跨午夜事件：今天口径/徽标等日期敏感统计需重算（轮询顺带检测，不另起定时器）。</summary>
+        public event Action? DayChanged;
 
         public ReminderService(DataStore data, TrayService tray)
         {
@@ -34,6 +38,11 @@ namespace Taskly.Services
             }
 
             var now = DateTime.Now;
+            if (now.Date != _lastDay)
+            {
+                _lastDay = now.Date;
+                DayChanged?.Invoke();
+            }
             var due = _data.Tasks
                 .Where(t => !t.IsCompleted && t.DeletedAt == null && t.ReminderAt().HasValue && t.ReminderAt()!.Value <= now && !t.ReminderSent)
                 .ToList();

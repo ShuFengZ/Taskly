@@ -54,6 +54,7 @@ namespace Taskly
             window.Show();
 
             _reminder = new ReminderService(_data, _tray);
+            _reminder.DayChanged += OnDayChanged;
             _reminder.Start();
 
             // provider 读字段而非捕获实例：演示切换后子菜单自动指向新数据源
@@ -173,8 +174,12 @@ namespace Taskly
             UpdateWindowTitle();
             _tray?.SetDemoMode(_isDemo);
             _reminder = new ReminderService(_data, _tray!);
+            _reminder.DayChanged += OnDayChanged;
             _reminder.Start();
         }
+
+        /// <summary>跨午夜转发当前 VM（演示切换后 DataContext 已换新实例，读字段不捕获）。</summary>
+        private void OnDayChanged() => (MainWindow?.DataContext as MainViewModel)?.OnDayChanged();
 
         /// <summary>模态对话框打开时禁止切换：否则对话框确定会写回旧数据源。</summary>
         private bool ModalOpen => MainWindow != null && !MainWindow.IsEnabled;
