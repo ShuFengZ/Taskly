@@ -114,7 +114,11 @@ namespace Taskly.Services
             var item = new TodoItem
             {
                 Title = title,
-                Notes = notes
+                Notes = notes,
+                // 格式随行：有标题取全文 RTF；无标题剥首行（该行已作标题），与纯文本口径镜像
+                NotesRtf = explicitTitle != null && explicitTitle.Length > 0
+                    ? note.Rtf
+                    : FormatEditor.RtfAfterFirstLine(note.Rtf)
             };
             var dialog = new TaskEditDialog(item, _data.Categories, isNew: true, offerDeleteNote: true)
             {

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using Taskly.Models;
 using Taskly.Services;
@@ -28,7 +29,10 @@ namespace Taskly.Views
             Title = isNew ? "新建任务" : "编辑任务";
 
             TitleBox.Text = task.Title;
-            NotesBox.Text = task.Notes ?? string.Empty;
+            // 身份供回归定位；RTF 优先加载，纯文本老备注按行建段落
+            AutomationProperties.SetAutomationId(NotesEditor.Box, "TaskNotesBox");
+            AutomationProperties.SetName(NotesEditor.Box, "任务备注");
+            NotesEditor.Load(task.NotesRtf, task.Notes);
 
             PriorityBox.ItemsSource = new[] { "高", "中", "低", "无" };
             PriorityBox.SelectedIndex = (int)task.Priority;
@@ -220,7 +224,10 @@ namespace Taskly.Views
             }
 
             _task.Title = title;
-            _task.Notes = string.IsNullOrWhiteSpace(NotesBox.Text) ? null : NotesBox.Text.Trim();
+            var notes = NotesEditor.PlainText;
+            _task.Notes = string.IsNullOrWhiteSpace(notes) ? null : notes.Trim();
+            // 仅带格式才落 RTF：纯文本备注 NotesRtf 保持 null，新旧 exe 互操作干净
+            _task.NotesRtf = _task.Notes != null && NotesEditor.HasFormatting ? NotesEditor.Rtf : null;
             _task.Priority = (TodoPriority)PriorityBox.SelectedIndex;
             _task.CategoryId = (CategoryBox.SelectedItem as CategoryOption)?.Id;
             _task.DueDate = due;

@@ -1,7 +1,7 @@
 # Taskly 实机 UIA 自测指南（踩坑备忘）
 
 > 供 AI 助手/后续会话执行「自己跑一遍实机测试」时直接调用，避免重踩本会话踩过的坑。
-> 配套资产：`docs/uia-test/test.ps1` + `names.json`（37 项端到端回归，受 git 跟踪；运行时数据/截图在 gitignore 的 `obj/notetest/`）、`obj/shots/src`（数据重定向测试副本，本地按 §0 重建）。
+> 配套资产：`docs/uia-test/test.ps1` + `names.json`（43 项端到端回归，受 git 跟踪；运行时数据/截图在 gitignore 的 `obj/notetest/`）、`obj/shots/src`（数据重定向测试副本，本地按 §0 重建）。
 > 推送流程另见 `GIT_PUSH_GUIDE.md`；README 截图重拍的安全做法同源（不碰真实 AppData）。
 
 ---
@@ -20,7 +20,9 @@
 
 | 坑 | 现象 | 对策 |
 |---|---|---|
-| **PS 5.1 按 ANSI/GBK 读无 BOM 的 UTF-8 ps1** | 中文注释的 GBK 尾字节可能是 `0x5C`/`0x60`（反斜杠/反引号）→ 行 continuation 吞掉换行 → 报「意外的 `}`」且行号看似无辜 | **脚本只写 ASCII**；中文名字/文案放 `names.json`，`Get-Content -Raw -Encoding UTF8 \| ConvertFrom-Json` 读入 |
+| **PS 5.1 按 ANSI/GBK 读无 BOM 的 UTF-8 ps1** | 中文注释的 GBK 尾字节可能是 `0x5C`/`0x60`（反斜杠/反引号）→ 行 continuation 吞掉换行 → 报「意外的 `}`」且行号看似无辜 | **探针脚本只写 ASCII**；中文名字/文案放 `names.json`，`Get-Content -Raw -Encoding UTF8 \| ConvertFrom-Json` 读入。test.ps1 本体含中文注释、靠 **UTF-8 BOM** 保命：**Edit/Write 工具重写会丢 BOM，改完必须补**（`[IO.File]::WriteAllText($p,$c,(New-Object Text.UTF8Encoding $true))`） |
+| **PS 5.1 `ConvertFrom-Json` 顶层数组作单个对象输出** | 探针里 `@(Get-Content \| ConvertFrom-Json)` 双层包裹 → `.Count` 恒 1、`[0].prop` 成员枚举成数组 → `-match` 返回 Object[] 报「无法转 Boolean」 | 直接读 json 别套 `@()`（`$x = Get-Content \| ConvertFrom-Json` 即内层数组）；回归 `Tasks/Notes` 函数没炸是因为**函数输出会再 unroll 一层**把外包裹剥掉——别照抄到探针 |
+| **IEX 复用 test.ps1 函数段** | `Invoke-Expression $head` 报「Path 空字符串」且行号指向 IEX 行 | IEX 无脚本上下文 → head 里 `Join-Path $PSScriptRoot 'names.json'` 的 `$PSScriptRoot` 为空；先 `$head.Replace('$PSScriptRoot', "'<绝对目录>'")` 再 IEX |
 | bash 内联 `powershell -Command "...$_..."` | `$_`/`$z`/反引号被 bash 展开吃掉 → 解析错误 | 一律 Write 成 ps1 再 `-File` 执行 |
 | 控制台中文乱码 | 输出 `ǩ` 等 | 只是 codepage 问题，**不是数据坏**；比对用 hex 码点（`'{0:x4}' -f [int]$_`）或读文件 |
 | `Add-Type -Path xxx.exe` | 报「不支持 .EXE 扩展名」 | `[Reflection.Assembly]::LoadFrom()`（先 Load Newtonsoft 再 Load exe） |
@@ -47,6 +49,11 @@
 - **RichTextBox 六坑**：① 无 ValuePattern → 输入走 `Set-Clipboard` + 聚焦 + `^a^v`，读走 TextPattern 或 json 纯文本投影；② **WPF List 不可用**：默认缩进过深（标记~75px）、MarkerOffset+段落边距组合弄丢标记、负边距直接布局崩溃 → 项目符号改**文本前缀「• 」实现**（缩进天然贴左=Win10 口径），老 RTF 里的 List 加载时压平为前缀段落；前缀 Run 须继承段首格式（否则加粗选区插裸前缀变混合、回显误灭）；③ `EditingCommands` 无 ToggleStrikethrough → 手动增删 TextDecorations（保留下划线）；④ Command 与 Click 先后不可靠 → 格式开关统一 code-behind Click；⑤ 文档首尾 TextPointer 的 `.Paragraph` 为 null（落在块间）→ `GetAdjacentElement(Backward/Forward)` 兜底；⑥ 全文 `TextRange.Text` 带尾 `\r\n` → 投影 `TrimEnd('\n')`；RTF 为 ASCII+\u 转义 JSON 安全；混合选区 GetPropertyValue 返回 UnsetValue → 回显视为未开启。
 - **图标裁切**：`SidebarIconBaseStyle` 是 `Stretch=None`、路径坐标绝对值（垃圾桶到 13+描边≈13.75）；Path 布局槽小于坐标范围即裁切（12×12 槽垃圾桶只显示一半，用户截图报过）。槽须 ≥ 坐标最大值+描边/2（垃圾桶 14×14）；改图标尺寸先核 Data 坐标范围。目检截图时留意小图标完整性。
 - **空 ItemsControl 无 UIA 实体**：断言折叠/展开别拿空列表的 AutomationId 当代理（展开态也不在树里）；用空态文案或行标题当代理。
+- **RichTextBox 的 ClassName ≠ TextBox**：备注换 RichTextBox 后 `FindAll(ClassName='TextBox')` 索引漂移（旧 `[1]` 变时间输入框）→ 一律按 AutomationId 定位（`TaskTitleBox`/`TaskNotesBox`）+ TextPattern 读。
+- **共用控件双身份**：格式编辑器抽为 `Views/FormatEditor`（便签窗+任务编辑框共用），身份由宿主 code-behind 设（`NoteTextBox`/便签内容 vs `TaskNotesBox`/任务备注）；`FmtBold` 等开关 AutomationId 两窗同名 → 搜索必须限定窗口子树。抽控件后旧断言全绿是重构安全网。
+- **双击卡片开编辑**：卡片标题 TextBlock 与完成 CheckBox 同名（都=任务标题）→ 按 `ClassName -eq 'TextBlock'` 过滤；两次真实点击间隔 ~90ms 触发 Border 的 `MouseBinding LeftDoubleClick`。
+- **混合选区回显为 Off 是设计**：全选跨加粗+非加粗段 → `GetPropertyValue` UnsetValue → 开关 Off；断言加粗回显要**只选目标段**（`^{HOME}` + `+{DOWN}`），别全选后期望 On。
+- **可缩放对话框布局模式**（TaskEditDialog 现状）：`ResizeMode=CanResize` + 固定初始 Height（**别用 SizeToContent**，与手动缩放冲突）；DockPanel 按钮 dock 底恒可见；ScrollViewer 包内容 Grid，**Grid MinHeight 绑 ScrollViewer.ViewportHeight**、备注区星号行 → 够高时拉伸吃剩余空间、太矮时整体滚动不裁按钮。回归用 SetWindowPos 拖高 160px 断言备注区 BoundingRectangle 跟随长高。
 - **推送刷新的订阅时机**：列表刷新从拉（打开时重建）改推（service 事件）时，**service 必须先于 VM 构造创建**，否则订阅静默落空、列表恒空且无任何报错。本会话 NoteService 原在 OnStartup 主窗之后创建，移到主窗前才修复。便签列表形态历经 弹层→侧栏内联分组→**标题栏按钮下拉弹层（现状）**；「残留弹层旧行闭包」坑适用于任何 StaysOpen=False 弹层（含现便签弹层与月份菜单）：测试开弹层前先 Esc 清残留；行点击开窗同时收弹层（回归断言锁定）。
 
 ## 3. 托盘（Win10 19045 本机特性，最绕的一段）
@@ -74,14 +81,15 @@
 ## 5. 回归资产与运行方式
 
 ```bash
-# 37 项端到端（caption 三键/下拉/编辑/标题/格式五开关/置顶/几何/关开还原/转任务两路/删除确认/托盘子菜单/演示切换/主题/关闭隐藏/退出Flush）
+# 43 项端到端（caption 三键/下拉/编辑/标题/格式五开关/置顶/几何/关开还原/转任务两路+RTF 携带/任务备注五开关与持久化/删除确认/托盘子菜单/演示切换/主题/关闭隐藏/退出Flush）
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File docs\uia-test\test.ps1
 # 期望尾行 FAILS=0；截图在 obj/notetest/out/，逐张 Read 目检
 # 跨目录写穿排查：设 TASKLY_SAVE_LOG 后看 savelog.txt（data 与 data-demo 的 SAVE/TEXT/OPEN/CREATE 应完全隔离）
 # 老 List RTF 复现（本地探针，只读真实数据）：obj/notetest/probe17.ps1 raw-copy 真实 notes.json → probe18.ps1 点行开窗断言
 ```
 
-- 阶段：S1 **caption 三键**（最小化→恢复/最大化切换/关闭隐藏留到 S12b 托盘单击恢复）+ 空下拉 → S2 新建+编辑+标题 → S2b **格式五开关**（全选→加粗/删除线/项目符号前缀，RTF 控制字+前缀投影+回显断言）→ S3 置顶 → S4 几何 → S5 关窗保留 → S6 开下拉**点行标题**再开还原（全选后读加粗回显）→ S7 转任务勾删 → S8 转任务保留 → S9 下拉**行内垃圾桶**删除确认 → S10 托盘子菜单 → S11 演示切换（**caption 徽标计数**断言，弹层换 DataContext 后 UIA 失明）→ S12 深色+caption 截图+托盘子菜单开「新便签」 → S12b 关闭隐藏→托盘单击恢复 → S13 退出 Flush。
+- 阶段：S1 **caption 三键**（最小化→恢复/最大化切换/关闭隐藏留到 S12b 托盘单击恢复）+ 空下拉 → S2 新建+编辑+标题 → S2b **格式五开关**（全选→加粗/删除线/项目符号前缀，RTF 控制字+前缀投影+回显断言）→ S3 置顶 → S4 几何 → S5 关窗保留 → S6 开下拉**点行标题**再开还原（全选后读加粗回显）→ S7 转任务勾删（**RTF 携带断言**）→ S7b **任务备注格式**（双击卡片开编辑→**拖高窗口断言备注区拉伸**→加粗回显→加倾斜保存→再开验持久化→取消；纯文本转任务断言 NotesRtf=null）→ S8 转任务保留 → S9 下拉**行内垃圾桶**删除确认 → S10 托盘子菜单 → S11 演示切换（**caption 徽标计数**断言，弹层换 DataContext 后 UIA 失明）→ S12 深色+caption 截图+托盘子菜单开「新便签」 → S12b 关闭隐藏→托盘单击恢复 → S13 退出 Flush。
+- 演示种子格式示例验证法（临时探针，跑完删）：IEX 复用 test.ps1 函数段（§1 的 `$PSScriptRoot` 替换）→ 托盘加载演示 → 读 `<data>-demo/tasks.json` 首条断言 RTF/前缀投影 → 双击教程卡片开编辑 → `^{HOME}`+`+{DOWN}` 只选首段读加粗回显 → 截图目检 → 取消、杀副本进程。
 - 无头快速校验（存储/种子/DisplayTitle 回退链）：LoadFrom 编译产物 + 临时目录，断言 roundtrip、null 键省略、损坏备份、种子幂等、截断与回退。
 - 副本与生产的差异清单（保持最小）：DataStore 环境变量重定向 + 可选保存日志；NoteService 可选生命周期日志。其余文件与生产一致。
 
@@ -98,3 +106,8 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File docs\uia-test\test.ps1
 | 演示切换后弹层搜不到 | UIA 对换 DataContext 后的弹层 HWND 失明 | 托盘标题断言+截图双证 |
 | 演示目录混入真实文本 | 测试点到残留弹层旧行（旧 service 闭包） | 开弹层前 Esc；应用侧无需改 |
 | 几何断言差一个比例 | DPI DIP vs 像素 | 除 DpiX/96 |
+| 对话框备注读到空/时间字段 | RichTextBox ClassName≠TextBox，FindAll 索引漂移 | AutomationId 定位 + TextPattern |
+| 探针 json `.Count` 恒 1、属性变数组 | PS5.1 ConvertFrom-Json 单对象 + `@()` 双层包裹 | 直接读不套 `@()` |
+| IEX 复用脚本报「Path 空字符串」 | IEX 无脚本上下文，`$PSScriptRoot` 空 | head 内替换为字面绝对路径 |
+| 改完 ps1 全文件报「意外的 }」 | Edit/Write 重写丢 UTF-8 BOM | 补 BOM 再跑 |
+| 全选后加粗回显 Off 以为坏了 | 混合选区=UnsetValue=Off（设计） | 只选目标段再断言 |

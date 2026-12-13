@@ -1,0 +1,71 @@
+<UserControl x:Class="Taskly.Views.FormatEditor"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             FontFamily="Microsoft YaHei UI, Segoe UI" FontSize="13">
+    <UserControl.Resources>
+        <!-- 输入框模式外框：与 TextBox 同款圆角/边色；焦点时边框转强调色（祖先即控件自身） -->
+        <Style x:Key="ChromeStyle" TargetType="Border">
+            <Setter Property="BorderBrush" Value="{DynamicResource ControlBorderBrush}"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsKeyboardFocusWithin, RelativeSource={RelativeSource AncestorType=UserControl}}" Value="True">
+                    <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+    </UserControl.Resources>
+    <Border x:Name="Chrome" Style="{StaticResource ChromeStyle}" CornerRadius="6" Background="Transparent">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="*"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+
+            <!-- 编辑区：RichTextBox 承载逐段格式；透明无边框，外框由宿主模式决定（便签无缝卡面 / 对话框输入框） -->
+            <RichTextBox x:Name="EditorBox" Grid.Row="0" Margin="6,2,6,4" Padding="6,4"
+                         AcceptsReturn="True"
+                         VerticalScrollBarVisibility="Auto" Background="Transparent" BorderThickness="0"
+                         CaretBrush="{DynamicResource PrimaryTextBrush}"
+                         SelectionBrush="{DynamicResource AccentBrush}"
+                         SpellCheck.IsEnabled="False"
+                         TextChanged="OnTextChanged" SelectionChanged="OnSelectionChanged"/>
+
+            <!-- 水印（可选）：仅空态显示，不挡点击；位置对齐编辑区文字原点 -->
+            <TextBlock x:Name="WatermarkText" Grid.Row="0" Margin="12,6,6,0" VerticalAlignment="Top"
+                       Foreground="{DynamicResource SecondaryTextBrush}" IsHitTestVisible="False"
+                       Visibility="Collapsed"/>
+
+            <!-- 底部格式工具条（Win10 便签同款）：五开关选区生效，IsChecked 回显选区状态；Ctrl+B/I/U 内建手势 -->
+            <Border Grid.Row="1" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,1,0,0" Padding="4,2">
+                <StackPanel Orientation="Horizontal">
+                    <ToggleButton x:Name="FmtBold" Style="{StaticResource NoteToolToggleStyle}"
+                                  Click="OnFmtBoldClick"
+                                  ToolTip="加粗 (Ctrl+B)" AutomationProperties.Name="加粗" AutomationProperties.AutomationId="FmtBold">
+                        <TextBlock Text="B" FontWeight="Bold" FontSize="12"/>
+                    </ToggleButton>
+                    <ToggleButton x:Name="FmtItalic" Style="{StaticResource NoteToolToggleStyle}"
+                                  Click="OnFmtItalicClick"
+                                  ToolTip="倾斜 (Ctrl+I)" AutomationProperties.Name="倾斜" AutomationProperties.AutomationId="FmtItalic">
+                        <TextBlock Text="I" FontStyle="Italic" FontSize="12"/>
+                    </ToggleButton>
+                    <ToggleButton x:Name="FmtUnderline" Style="{StaticResource NoteToolToggleStyle}"
+                                  Click="OnFmtUnderlineClick"
+                                  ToolTip="下划线 (Ctrl+U)" AutomationProperties.Name="下划线" AutomationProperties.AutomationId="FmtUnderline">
+                        <TextBlock Text="U" TextDecorations="Underline" FontSize="12"/>
+                    </ToggleButton>
+                    <ToggleButton x:Name="FmtStrike" Style="{StaticResource NoteToolToggleStyle}"
+                                  Click="OnFmtStrikeClick"
+                                  ToolTip="删除线" AutomationProperties.Name="删除线" AutomationProperties.AutomationId="FmtStrike">
+                        <TextBlock Text="ab" TextDecorations="Strikethrough" FontSize="11"/>
+                    </ToggleButton>
+                    <ToggleButton x:Name="FmtBullets" Style="{StaticResource NoteToolToggleStyle}"
+                                  Click="OnFmtBulletsClick"
+                                  ToolTip="项目符号" AutomationProperties.Name="项目符号" AutomationProperties.AutomationId="FmtBullets">
+                        <Path Style="{StaticResource SidebarIconBaseStyle}" Width="14" Height="14"
+                              Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ToggleButton}}"
+                              Data="M 5.5,4 H 13 M 5.5,8 H 13 M 5.5,12 H 13 M 2,4 H 2.1 M 2,8 H 2.1 M 2,12 H 2.1"/>
+                    </ToggleButton>
+                </StackPanel>
+            </Border>
+        </Grid>
+    </Border>
+</UserControl>

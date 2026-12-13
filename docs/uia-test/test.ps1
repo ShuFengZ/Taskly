@@ -1,4 +1,4 @@
-$ErrorActionPreference = 'Stop'
+﻿$ErrorActionPreference = 'Stop'
 $root = 'D:\CSharpForAutoCAD\Taskly'
 $exe = Join-Path $root 'obj\shots\src\bin\Debug\net48\Taskly.exe'
 $work = Join-Path $root 'obj\notetest'
@@ -89,6 +89,23 @@ function Click-Quick($el) {
   $pt = Click-Point $el
   [Win]::SetCursorPos([int]$pt.X, [int]$pt.Y) | Out-Null
   [Win]::mouse_event(2,0,0,0,[UIntPtr]::Zero); [Win]::mouse_event(4,0,0,0,[UIntPtr]::Zero)
+}
+function Double-Click($el) {
+  $pt = Click-Point $el
+  [Win]::SetCursorPos([int]$pt.X, [int]$pt.Y) | Out-Null
+  Start-Sleep -Milliseconds 120
+  [Win]::mouse_event(2,0,0,0,[UIntPtr]::Zero); [Win]::mouse_event(4,0,0,0,[UIntPtr]::Zero)
+  Start-Sleep -Milliseconds 90
+  [Win]::mouse_event(2,0,0,0,[UIntPtr]::Zero); [Win]::mouse_event(4,0,0,0,[UIntPtr]::Zero)
+  Start-Sleep -Milliseconds 500
+}
+function Edit-Dialog([string]$title) { Wait-El { foreach ($e in Proc-Elements) { if ($e.Current.Name -eq $title) { return $e } } } }
+function Task-Notes-Text($dlg) {
+  $tp = (Find-In $dlg (Cond-Id 'TaskNotesBox')).GetCurrentPattern([System.Windows.Automation.TextPattern]::Pattern)
+  $tp.DocumentRange.GetText(-1).Replace("`r`n", "`n").TrimEnd("`n")
+}
+function Toggle-On($el) {
+  $el.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Current.ToggleState -eq [System.Windows.Automation.ToggleState]::On
 }
 function Invoke-El($el) {
   if ($null -eq $el) { 'WARN invoke null'; return }
@@ -342,9 +359,9 @@ Check 'reopen-restores' ([math]::Abs($rect.Left - 300) -lt 3 -and [math]::Abs($r
 Invoke-El (Find-In $noteEl (Cond-Name $N.convert))
 $dlg = Wait-El { foreach ($e in Proc-Elements) { if ($e.Current.Name -eq $N.dialogTitle) { return $e } } }
 Check 'convert-dialog-open' ($null -ne $dlg)
-$tbs = $dlg.FindAll([System.Windows.Automation.TreeScope]::Descendants, (Cond-Class 'TextBox'))
-$titleVal = $tbs[0].GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value
-$notesVal = $tbs[1].GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value
+# 备注已是 RichTextBox（ClassName≠TextBox，FindAll 索引会漂移）：按身份定位 + TextPattern 读
+$titleVal = (Find-In $dlg (Cond-Id 'TaskTitleBox')).GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value
+$notesVal = Task-Notes-Text $dlg
 Check 'convert-prefill-explicit' ($titleVal -eq $N.noteTitleA -and $notesVal -eq $pref) "title=$titleVal notes=$notesVal"
 $chk = Find-In $dlg (Cond-Id 'DeleteNoteCheck')
 Check 'checkbox-default-off' ($chk.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Current.ToggleState -eq [System.Windows.Automation.ToggleState]::Off)
@@ -354,6 +371,54 @@ Invoke-El (Find-In $dlg (Cond-Name $N.save))
 Start-Sleep -Milliseconds 800
 $ts = Tasks; $ns = Notes
 Check 'convert-delete-note' ($ts.Count -eq 1 -and $ts[0].title -eq $N.noteTitleA -and $ns.Count -eq 0) "tasks=$($ts.Count) notes=$($ns.Count)"
+Check 'convert-rtf-carried' ($ts[0].notesRtf -match '\\b' -and $ts[0].notesRtf -match '\\strike') "rtf=$($ts[0].notesRtf)"
+
+# ---------- S7b task notes format: edit dialog five toggles + persistence ----------
+'== S7b'
+# 双击卡片开编辑（真实用户路径）；卡片标题 TextBlock 与完成 CheckBox 同名，按 ClassName 过滤
+$cardTitle = Wait-El {
+  $els = $main.FindAll([System.Windows.Automation.TreeScope]::Subtree, (Cond-Name $N.noteTitleA))
+  @($els | Where-Object { $_.Current.ClassName -eq 'TextBlock' }) | Select-Object -First 1
+}
+if ($cardTitle) { Double-Click $cardTitle }
+$dlg2 = Edit-Dialog $N.editDialogTitle
+Check 'task-edit-open' ($null -ne $dlg2)
+if ($dlg2) {
+  # 自由缩放：窗口拖高 160px，备注区星号行应吃剩余空间跟随拉伸
+  $h1 = (Find-In $dlg2 (Cond-Id 'TaskNotesBox')).Current.BoundingRectangle.Height
+  $dh = [IntPtr]$dlg2.Current.NativeWindowHandle
+  $dr = New-Object Win+RECT
+  [Win]::GetWindowRect($dh, [ref]$dr) | Out-Null
+  [Win]::SetWindowPos($dh, [IntPtr]::Zero, $dr.Left, $dr.Top, $dr.Right - $dr.Left, ($dr.Bottom - $dr.Top) + 160, 0x14) | Out-Null
+  Start-Sleep -Milliseconds 600
+  $h2 = (Find-In $dlg2 (Cond-Id 'TaskNotesBox')).Current.BoundingRectangle.Height
+  Check 'task-dialog-resize-stretches-notes' ($h2 -gt $h1 + 100) "h1=$h1 h2=$h2"
+  Click-El (Find-In $dlg2 (Cond-Id 'TaskNotesBox'))
+  [System.Windows.Forms.SendKeys]::SendWait('^a')
+  Start-Sleep -Milliseconds 300
+  Check 'task-edit-bold-echo' (Toggle-On (Find-In $dlg2 (Cond-Id 'FmtBold')))
+  Click-El (Find-In $dlg2 (Cond-Id 'FmtItalic'))
+  Shot '10-task-edit-formatted' $dlg2.Current.NativeWindowHandle
+  Invoke-El (Find-In $dlg2 (Cond-Name $N.save))
+  Start-Sleep -Milliseconds 800
+  $t0 = (Tasks)[0]
+  Check 'task-format-saved' ($t0.notesRtf -match '\\i' -and $t0.notesRtf -match '\\b' -and $t0.notes -eq $pref) "i=$($t0.notesRtf -match '\\i') notes=$($t0.notes)"
+  # 再开验证跨关开持久化
+  $cardTitle2 = Wait-El {
+    $els = $main.FindAll([System.Windows.Automation.TreeScope]::Subtree, (Cond-Name $N.noteTitleA))
+    @($els | Where-Object { $_.Current.ClassName -eq 'TextBlock' }) | Select-Object -First 1
+  }
+  if ($cardTitle2) { Double-Click $cardTitle2 }
+  $dlg3 = Edit-Dialog $N.editDialogTitle
+  if ($dlg3) {
+    Click-El (Find-In $dlg3 (Cond-Id 'TaskNotesBox'))
+    [System.Windows.Forms.SendKeys]::SendWait('^a')
+    Start-Sleep -Milliseconds 300
+    Check 'task-format-persisted' (Toggle-On (Find-In $dlg3 (Cond-Id 'FmtItalic')))
+    Invoke-El (Find-In $dlg3 (Cond-Name $N.cancel))
+    Start-Sleep -Milliseconds 500
+  } else { Check 'task-format-persisted' $false 'dlg3 null' }
+}
 
 # ---------- S8 convert keep ----------
 '== S8'
@@ -366,12 +431,13 @@ if ($noteEl) {
   Invoke-El (Find-In $noteEl (Cond-Name $N.convert))
 }
 $dlg = Wait-El { foreach ($e in Proc-Elements) { if ($e.Current.Name -eq $N.dialogTitle) { return $e } } }
-$tbs8 = $dlg.FindAll([System.Windows.Automation.TreeScope]::Descendants, (Cond-Class 'TextBox'))
-$t8 = $tbs8[0].GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value
+$t8 = (Find-In $dlg (Cond-Id 'TaskTitleBox')).GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value
 Check 'convert-notitle-firstrule' ($t8 -eq (($N.noteTextB -split "`n")[0])) "title=$t8"
 Invoke-El (Find-In $dlg (Cond-Name $N.save))
 Start-Sleep -Milliseconds 800
 Check 'convert-keep-note' ((Tasks).Count -eq 2 -and (Notes).Count -eq 1) "tasks=$((Tasks).Count) notes=$((Notes).Count)"
+# 纯文本备注不落 RTF（HasFormatting 门控）：新旧 exe 互操作干净
+Check 'plain-notes-no-rtf' ((Tasks)[1].notesRtf -eq $null) "rtf=$((Tasks)[1].notesRtf)"
 
 # ---------- S9 delete via popup confirm ----------
 '== S9'

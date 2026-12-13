@@ -499,6 +499,7 @@ namespace Taskly.ViewModels
             var startChanged = vm.Model.StartDate != result.StartDate;
             vm.Model.Title = result.Title;
             vm.Model.Notes = result.Notes;
+            vm.Model.NotesRtf = result.NotesRtf;
             vm.Model.Priority = result.Priority;
             vm.Model.CategoryId = result.CategoryId;
             vm.Model.DueDate = result.DueDate;

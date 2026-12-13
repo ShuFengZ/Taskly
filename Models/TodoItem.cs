@@ -26,6 +26,10 @@ namespace Taskly.Models
         public Guid Id { get; set; } = Guid.NewGuid();
         public string Title { get; set; } = string.Empty;
         public string? Notes { get; set; }
+        /// <summary>备注 RTF 格式载荷（便签同款双份存储）；null = 纯文本备注。
+        /// Notes 恒为纯文本投影：卡片预览/搜索/月度导出共用，格式不影响它们。
+        /// 仅带格式时落盘（HasFormatting 门控），纯文本备注新旧 exe 互操作干净。</summary>
+        public string? NotesRtf { get; set; }
         public bool IsCompleted { get; set; }
         public DateTime? CompletedAt { get; set; }
         public TodoPriority Priority { get; set; } = TodoPriority.Medium;

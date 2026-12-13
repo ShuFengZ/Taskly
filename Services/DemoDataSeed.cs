@@ -1,5 +1,10 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text;
+using System.Windows;
+using System.Windows.Documents;
 using Taskly.Models;
 
 namespace Taskly.Services
@@ -80,6 +85,12 @@ namespace Taskly.Services
                     null, deletedAt: today.AddDays(-5).AddHours(16)),
             };
 
+            // 教程任务备注带格式载荷：项目符号+加粗关键词，同事进演示即见五开关效果
+            var tutorial = tasks[0];
+            tutorial.Notes = "备注框底部五开关与便签同款：加粗/倾斜/下划线/删除线/项目符号（本条即示例）\n"
+                + string.Join("\n", tutorial.Notes!.Split('\n').Select(l => "• " + l));
+            tutorial.NotesRtf = BuildTutorialRtf(tutorial.Notes);
+
             // 种子时刻已到的提醒预置已发送：进演示不被过期任务气泡轰炸；未到点的保留，正好现场演示提醒
             foreach (var t in tasks)
                 t.ReminderSent = t.ReminderAt().HasValue && t.ReminderAt()!.Value <= now;
@@ -99,7 +110,7 @@ namespace Taskly.Services
                     Topmost = true, // 顺带演示置顶态（图钉高亮）
                     Text = "便签快速上手\n" +
                            "拖顶条移动我，拖右下角缩放；点图钉切换置顶。\n" +
-                           "点 × 关闭：便签保留，从侧栏「便签」或托盘右键再开。\n" +
+                           "点 × 关闭：便签保留，从标题栏便签按钮或托盘右键再开。\n" +
                            "点工具条「转为任务」：首行变标题、其余变备注，可勾选同时删除便签。"
                 },
                 new Note
@@ -130,5 +141,41 @@ namespace Taskly.Services
                 CompletedAt = completedAt,
                 DeletedAt = deletedAt,
             };
+
+        /// <summary>教程备注 RTF：FlowDocument 直接构建（无 UI 依赖），项目符号文本前缀与编辑器同口径；
+        /// 首行整行加粗、步骤 2 的「双击卡片编辑」行内加粗，演示两种加粗形态。</summary>
+        private static string BuildTutorialRtf(string plain)
+        {
+            var doc = new FlowDocument();
+            var lines = plain.Split('\n');
+            for (var i = 0; i < lines.Length; i++)
+            {
+                var p = new Paragraph();
+                var line = lines[i];
+                const string key = "双击卡片编辑";
+                var idx = i == 0 ? -1 : line.IndexOf(key, StringComparison.Ordinal);
+                if (i == 0)
+                {
+                    p.Inlines.Add(new Run(line) { FontWeight = FontWeights.Bold });
+                }
+                else if (idx >= 0)
+                {
+                    p.Inlines.Add(new Run(line.Substring(0, idx)));
+                    p.Inlines.Add(new Run(key) { FontWeight = FontWeights.Bold });
+                    p.Inlines.Add(new Run(line.Substring(idx + key.Length)));
+                }
+                else
+                {
+                    p.Inlines.Add(new Run(line));
+                }
+                doc.Blocks.Add(p);
+            }
+            var tr = new TextRange(doc.ContentStart, doc.ContentEnd);
+            using (var ms = new MemoryStream())
+            {
+                tr.Save(ms, DataFormats.Rtf);
+                return Encoding.ASCII.GetString(ms.ToArray());
+            }
+        }
     }
 }
