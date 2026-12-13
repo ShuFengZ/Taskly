@@ -1,7 +1,7 @@
 <Window x:Class="Taskly.Views.NoteWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="便签" Width="280" Height="240" MinWidth="200" MinHeight="140"
+        Title="便签" Width="280" Height="280" MinWidth="200" MinHeight="160"
         WindowStyle="None" ResizeMode="CanResizeWithGrip" AllowsTransparency="True"
         ShowInTaskbar="False" WindowStartupLocation="Manual"
         Background="Transparent"
@@ -46,6 +46,7 @@
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="*"/>
+                <RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
 
             <!-- 顶条：空白处 DragMove 移动；标题预览不挡拖动；工具条按钮自身处理事件不会误拖 -->
@@ -103,12 +104,47 @@
             <Border Grid.Row="2" Height="1" Margin="10,4,10,2"
                     Background="{DynamicResource DividerBrush}"/>
 
-            <!-- 编辑区：隐式 TextBox 样式供主题化 caret/水印；本地值做无缝卡面 -->
-            <TextBox x:Name="NoteBox" Grid.Row="3" Margin="6,2,6,6" Padding="6,4"
-                     AcceptsReturn="True" TextWrapping="Wrap" VerticalContentAlignment="Top"
-                     VerticalScrollBarVisibility="Auto" Background="Transparent" BorderThickness="0"
-                     Tag="写点什么…" TextChanged="OnTextChanged"
-                     AutomationProperties.Name="便签内容" AutomationProperties.AutomationId="NoteTextBox"/>
+            <!-- 编辑区：RichTextBox 承载逐段格式；本地值做无缝卡面，caret 随主题 -->
+            <RichTextBox x:Name="NoteBox" Grid.Row="3" Margin="6,2,6,4" Padding="6,4"
+                         AcceptsReturn="True" AcceptsTab="True"
+                         VerticalScrollBarVisibility="Auto" Background="Transparent" BorderThickness="0"
+                         CaretBrush="{DynamicResource PrimaryTextBrush}"
+                         SpellCheck.IsEnabled="False"
+                         AutomationProperties.Name="便签内容" AutomationProperties.AutomationId="NoteTextBox"
+                         TextChanged="OnTextChanged" SelectionChanged="OnSelectionChanged"/>
+
+            <!-- 底部格式工具条（Win10 便签同款）：五开关选区生效，IsChecked 回显选区状态；Ctrl+B/I/U 内建手势 -->
+            <Border Grid.Row="4" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,1,0,0" Padding="4,2">
+                <StackPanel Orientation="Horizontal">
+                    <ToggleButton x:Name="FmtBold" Style="{StaticResource NoteToolToggleStyle}"
+                                  Click="OnFmtBoldClick"
+                                  ToolTip="加粗 (Ctrl+B)" AutomationProperties.Name="加粗" AutomationProperties.AutomationId="FmtBold">
+                        <TextBlock Text="B" FontWeight="Bold" FontSize="12"/>
+                    </ToggleButton>
+                    <ToggleButton x:Name="FmtItalic" Style="{StaticResource NoteToolToggleStyle}"
+                                  Click="OnFmtItalicClick"
+                                  ToolTip="倾斜 (Ctrl+I)" AutomationProperties.Name="倾斜" AutomationProperties.AutomationId="FmtItalic">
+                        <TextBlock Text="I" FontStyle="Italic" FontSize="12"/>
+                    </ToggleButton>
+                    <ToggleButton x:Name="FmtUnderline" Style="{StaticResource NoteToolToggleStyle}"
+                                  Click="OnFmtUnderlineClick"
+                                  ToolTip="下划线 (Ctrl+U)" AutomationProperties.Name="下划线" AutomationProperties.AutomationId="FmtUnderline">
+                        <TextBlock Text="U" TextDecorations="Underline" FontSize="12"/>
+                    </ToggleButton>
+                    <ToggleButton x:Name="FmtStrike" Style="{StaticResource NoteToolToggleStyle}"
+                                  Click="OnFmtStrikeClick"
+                                  ToolTip="删除线" AutomationProperties.Name="删除线" AutomationProperties.AutomationId="FmtStrike">
+                        <TextBlock Text="ab" TextDecorations="Strikethrough" FontSize="11"/>
+                    </ToggleButton>
+                    <ToggleButton x:Name="FmtBullets" Style="{StaticResource NoteToolToggleStyle}"
+                                  Click="OnFmtBulletsClick"
+                                  ToolTip="项目符号" AutomationProperties.Name="项目符号" AutomationProperties.AutomationId="FmtBullets">
+                        <Path Style="{StaticResource SidebarIconBaseStyle}" Width="14" Height="14"
+                              Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ToggleButton}}"
+                              Data="M 5.5,4 H 13 M 5.5,8 H 13 M 5.5,12 H 13 M 2,4 H 2.1 M 2,8 H 2.1 M 2,12 H 2.1"/>
+                    </ToggleButton>
+                </StackPanel>
+            </Border>
         </Grid>
     </Border>
 </Window>

@@ -143,6 +143,19 @@ function Check([string]$name, [bool]$ok, [string]$detail = '') {
   if ($ok) { "PASS $name" } else { $script:fails += "$name $detail"; "FAIL $name $detail" }
 }
 function Note-Window { Wait-El { foreach ($e in Proc-Elements) { if ($e.Current.Name -eq $N.noteTitle) { return $e } } } }
+# RichTextBox has no ValuePattern: paste via clipboard; read via TextPattern
+function Set-NoteText([string]$text) {
+  Set-Clipboard -Value $text
+  Click-El (Find-In $noteEl (Cond-Id 'NoteTextBox'))
+  Start-Sleep -Milliseconds 200
+  [System.Windows.Forms.SendKeys]::SendWait('^a')
+  [System.Windows.Forms.SendKeys]::SendWait('^v')
+  Start-Sleep -Milliseconds 400
+}
+function Get-NoteText {
+  $tp = (Find-In $noteEl (Cond-Id 'NoteTextBox')).GetCurrentPattern([System.Windows.Automation.TextPattern]::Pattern)
+  $tp.DocumentRange.GetText(-1).Replace("`r`n", "`n").TrimEnd("`n")
+}
 function Find-Menu([scriptblock]$cond) {
   foreach ($e in Proc-Elements) {
     if ($e.Current.ClassName -like 'WindowsForms10*') {
@@ -259,17 +272,30 @@ if ($newBtn) { Click-El $newBtn }
 $noteEl = Note-Window
 Check 'note-window-open' ($null -ne $noteEl)
 $tb = Find-In $noteEl (Cond-Id 'NoteTextBox')
-$vp = $tb.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern)
-$vp.SetValue($N.noteTextA)
+Set-NoteText $N.noteTextA
 Start-Sleep -Milliseconds 1200
 $ns = Notes
-Check 'note-text-saved' ($ns.Count -eq 1 -and $ns[0].text -eq $N.noteTextA) "count=$($ns.Count)"
+Check 'note-text-saved' ($ns.Count -eq 1 -and $ns[0].text -eq $N.noteTextA) "count=$($ns.Count) text=$($ns[0].text)"
 Check 'note-title-null' ($ns[0].title -eq $null)
 $vt = (Find-In $noteEl (Cond-Id 'NoteTitleBox')).GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern)
 $vt.SetValue($N.noteTitleA)
 Start-Sleep -Milliseconds 1200
 $ns = Notes
 Check 'note-title-saved' ($ns[0].title -eq $N.noteTitleA) "title=$($ns[0].title)"
+# format toggles on full selection: RTF payload + plain projection intact + toggle state echo
+Click-El (Find-In $noteEl (Cond-Id 'NoteTextBox'))
+[System.Windows.Forms.SendKeys]::SendWait('^a')
+Click-El (Find-In $noteEl (Cond-Id 'FmtBold'))
+Click-El (Find-In $noteEl (Cond-Id 'FmtStrike'))
+Click-El (Find-In $noteEl (Cond-Id 'FmtBullets'))
+Start-Sleep -Milliseconds 1200
+$ns = Notes
+$bul = [string][char]0x2022 + ' '
+$pref = (($N.noteTextA -split "`n") | ForEach-Object { $bul + $_ }) -join "`n"
+Check 'format-saved' ($ns[0].rtf -match '\\b' -and $ns[0].rtf -match '\\strike' -and $ns[0].text -eq $pref) "b=$($ns[0].rtf -match '\\b') s=$($ns[0].rtf -match '\\strike') text=$($ns[0].text)"
+Check 'format-toggle-state' ((Find-In $noteEl (Cond-Id 'FmtBold')).GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Current.ToggleState -eq [System.Windows.Automation.ToggleState]::On)
+Check 'bullets-toggle-state' ((Find-In $noteEl (Cond-Id 'FmtBullets')).GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Current.ToggleState -eq [System.Windows.Automation.ToggleState]::On)
+Shot '09-note-formatted' $noteEl.Current.NativeWindowHandle
 Shot '02-note-light' $noteEl.Current.NativeWindowHandle
 
 # ---------- S3 topmost ----------
@@ -299,13 +325,18 @@ Click-El (Find-In $main (Cond-Id 'NotesMenuButton'))
 Start-Sleep -Milliseconds 300
 Click-El (Wait-El { Find-Any { Cond-Name $N.noteTitleA } })
 $noteEl = Note-Window
+Check 'popup-closes-on-open' ($null -eq (Find-Any { Cond-Id 'NoteNew' }))
 $h = [IntPtr]$noteEl.Current.NativeWindowHandle
 $rect = New-Object Win+RECT
 [Win]::GetWindowRect($h, [ref]$rect) | Out-Null
 $top = ([Win]::GetWindowLong($h, -20) -band 0x8) -ne 0
-$txt = (Find-In $noteEl (Cond-Id 'NoteTextBox')).GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value
+$txt = (Notes)[0].text
 $ttl = (Find-In $noteEl (Cond-Id 'NoteTitleBox')).GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value
-Check 'reopen-restores' ([math]::Abs($rect.Left - 300) -lt 3 -and [math]::Abs($rect.Top - 200) -lt 3 -and $top -and $txt -eq $N.noteTextA -and $ttl -eq $N.noteTitleA) "rect=$($rect.Left),$($rect.Top) top=$top ttl=$ttl"
+Click-El (Find-In $noteEl (Cond-Id 'NoteTextBox'))
+[System.Windows.Forms.SendKeys]::SendWait('^a')
+Start-Sleep -Milliseconds 300
+$boldOn = (Find-In $noteEl (Cond-Id 'FmtBold')).GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Current.ToggleState -eq [System.Windows.Automation.ToggleState]::On
+Check 'reopen-restores' ([math]::Abs($rect.Left - 300) -lt 3 -and [math]::Abs($rect.Top - 200) -lt 3 -and $top -and $txt -eq $pref -and $ttl -eq $N.noteTitleA -and $boldOn) "rect=$($rect.Left),$($rect.Top) top=$top ttl=$ttl bold=$boldOn"
 
 # ---------- S7 convert with delete ----------
 Invoke-El (Find-In $noteEl (Cond-Name $N.convert))
@@ -314,7 +345,7 @@ Check 'convert-dialog-open' ($null -ne $dlg)
 $tbs = $dlg.FindAll([System.Windows.Automation.TreeScope]::Descendants, (Cond-Class 'TextBox'))
 $titleVal = $tbs[0].GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value
 $notesVal = $tbs[1].GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value
-Check 'convert-prefill-explicit' ($titleVal -eq $N.noteTitleA -and $notesVal -eq $N.noteTextA) "title=$titleVal notes=$notesVal"
+Check 'convert-prefill-explicit' ($titleVal -eq $N.noteTitleA -and $notesVal -eq $pref) "title=$titleVal notes=$notesVal"
 $chk = Find-In $dlg (Cond-Id 'DeleteNoteCheck')
 Check 'checkbox-default-off' ($chk.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Current.ToggleState -eq [System.Windows.Automation.ToggleState]::Off)
 Shot '03-convert-dialog' $dlg.Current.NativeWindowHandle
@@ -331,7 +362,7 @@ Start-Sleep -Milliseconds 300
 Click-El (Wait-El { Find-Any { Cond-Id 'NoteNew' } })
 $noteEl = Note-Window
 if ($noteEl) {
-  (Find-In $noteEl (Cond-Id 'NoteTextBox')).GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue($N.noteTextB)
+  Set-NoteText $N.noteTextB
   Invoke-El (Find-In $noteEl (Cond-Name $N.convert))
 }
 $dlg = Wait-El { foreach ($e in Proc-Elements) { if ($e.Current.Name -eq $N.dialogTitle) { return $e } } }
@@ -435,7 +466,7 @@ Check 'caption-close-hides' ($hiddenOk -and -not $main.Current.IsOffscreen) "hid
 
 # ---------- S13 exit flush (within debounce window) ----------
 '== S13'
-(Find-In $noteEl (Cond-Id 'NoteTextBox')).GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue($N.noteTextB + ' flush')
+Set-NoteText ($N.noteTextB + ' flush')
 $exitItem = $null
 if ($script:trayPos) {
   Ensure-Overflow | Out-Null

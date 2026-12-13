@@ -9,6 +9,9 @@ namespace Taskly.Models
         /// <summary>可选标题：显式标签；留空回退正文首行（老数据/老习惯零影响）。</summary>
         public string? Title { get; set; }
         public string Text { get; set; } = string.Empty;
+        /// <summary>RTF 格式载荷（RichTextBox 序列化，ASCII 含 \u 转义）；null = 纯文本老数据。
+        /// Text 恒为纯文本投影：标题回退/转任务预填/托盘标题共用，格式不影响它们。</summary>
+        public string? Rtf { get; set; }
         public DateTime CreatedAt { get; set; } = DateTime.Now;
         public DateTime UpdatedAt { get; set; } = DateTime.Now;
         /// <summary>置顶（图钉）态，逐签持久化。</summary>
@@ -40,6 +43,6 @@ namespace Taskly.Models
         public double X { get; set; }
         public double Y { get; set; }
         public double Width { get; set; } = 280;
-        public double Height { get; set; } = 240;
+        public double Height { get; set; } = 280;
     }
 }

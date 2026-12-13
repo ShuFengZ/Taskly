@@ -80,7 +80,11 @@ namespace Taskly
                 if (source is System.Windows.Controls.Primitives.ButtonBase) return;
                 source = System.Windows.Media.VisualTreeHelper.GetParent(source);
             }
-            if (border?.DataContext is NoteRow row) row.OpenCommand.Execute(null);
+            if (border?.DataContext is NoteRow row)
+            {
+                row.OpenCommand.Execute(null);
+                NotesPopup.IsOpen = false; // 开窗即收弹层，与删除按钮行为一致
+            }
         }
 
         /// <summary>双击一级分类行 = 展开/折叠（与箭头按钮等效）；其余行无副作用。
