@@ -150,3 +150,17 @@ git --no-pager log -1 --pretty=format:'%h %s' && echo "" && git status -sb | hea
 - 仓库跟踪内容：全部源码（`Models/`、`ViewModels/`、`Views/`、`Services/`、`Converters/`、`Themes/`）、`MainWindow.xaml(.cs)`、`App.xaml(.cs)`、`app.ico`、`Taskly.csproj`、`Taskly.sln`、`README.md`、`GIT_PUSH_GUIDE.md`、`docs/screenshots/`（九张 README 截图）
 - `dist\Taskly.zip` 是发布包，**不入 git**；UI 改动推送时用 Release 输出重打（见前置知识第 6 条）
 - README 截图重拍有安全流程：`obj/uicheck` 临时副本 + `TASKLY_DATA_DIR` 环境变量重定向 + 脱敏演示数据，**绝不碰 `%AppData%\Taskly` 真实数据**；含中文的 PowerShell 脚本须保存为 UTF-8 **带 BOM**（PS 5.1 无 BOM 会按 ANSI 读出乱码）
+
+---
+
+## 5. 发版流程（tag + Release + 上传 zip；本机无 gh 时的 API 路线）
+
+实测本机 **gh 未安装**、bash 的 curl 对 GitHub TLS 握手失败（exit 35）；git 自带 TLS 与 PowerShell .NET TLS 均通。可用路线（脚本范本 `obj/notetest/release-upload.ps1`，本地资产）：
+
+1. 版本号看远程：`Invoke-RestMethod https://api.github.com/repos/ShuFengZ/Taskly/releases`（公开可读）。README 提到的 v1.1 曾长期未发版，打 tag 前先核对远程 tags/releases。
+2. `git tag -a v1.x -m "Taskly v1.x" && git push origin v1.x`。
+3. 凭据：用户级 `credential.helper` 指向失效的便携 GCM，但 git 会回退系统级真 `manager`（Windows 凭据管理器）——`"protocol=https`nhost=github.com`n`n" | git credential fill`（设 `GIT_TERMINAL_PROMPT=0`）可静默取到 push 同款 token；**token 全程不回显**。
+4. `Invoke-RestMethod -Method Post .../releases`，headers 带 `Authorization: token …`、`Accept: application/vnd.github+json`、**User-Agent 必填**；body 用 UTF8 字节 + `application/json; charset=utf-8`。
+5. **坑**：`Get-Content -Raw` 返回的字符串带 PSPath 等元数据，`ConvertTo-Json` 会把 body 序列化成对象 → GitHub 422；先 `[string]` 强转剥元数据。422 详情在 `$_.ErrorDetails.Message`（Response 流已被读空）。
+6. 上传：响应 `upload_url` 去掉 `{?name,label}` 后 `?name=Taskly.zip`，`-Method Post -InFile dist\Taskly.zip -ContentType application/zip`。
+7. 验证：`releases/latest` 的 tag/assets；README 直链 `releases/latest/download/Taskly.zip` 用 `Invoke-WebRequest -Method Head` 应 200 且 Content-Length 等于 zip 字节数；release 正文落盘 Read 核对中文（控制台码页乱码是显示问题）。
