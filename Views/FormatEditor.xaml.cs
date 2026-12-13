@@ -77,6 +77,7 @@ namespace Taskly.Views
                 using (var ms = new MemoryStream(Encoding.ASCII.GetBytes(rtf)))
                     new TextRange(doc.ContentStart, doc.ContentEnd).Load(ms, DataFormats.Rtf);
                 FlattenLists(doc);
+                StripEmbeddedForeground(doc);
             }
             else
             {
@@ -86,6 +87,27 @@ namespace Taskly.Views
             UpdateFormatState();
             UpdateWatermark();
             _loading = false;
+        }
+
+        /// <summary>RTF 的 \cf/colortbl 会落成 run 级本地 Foreground（\cf0 实测读成黑字），压过控件主题前景色：
+        /// 跨主题打开=黑字黑底。v1 无字色功能，嵌入色恒为痕迹：加载后清掉各级本地值，文字随当前主题继承。</summary>
+        private static void StripEmbeddedForeground(FlowDocument doc)
+        {
+            doc.ClearValue(TextElement.ForegroundProperty);
+            foreach (var block in doc.Blocks.ToList())
+            {
+                block.ClearValue(TextElement.ForegroundProperty);
+                if (block is Paragraph p) StripInlineForeground(p.Inlines);
+            }
+        }
+
+        private static void StripInlineForeground(InlineCollection inlines)
+        {
+            foreach (var inline in inlines.ToList())
+            {
+                inline.ClearValue(TextElement.ForegroundProperty);
+                if (inline is Span span) StripInlineForeground(span.Inlines);
+            }
         }
 
         /// <summary>纯文本投影：标题回退/转任务预填/托盘/卡片预览/搜索/月度导出共用，格式不影响它们。</summary>

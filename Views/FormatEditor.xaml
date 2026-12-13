@@ -21,9 +21,11 @@
             </Grid.RowDefinitions>
 
             <!-- 编辑区：RichTextBox 承载逐段格式；透明无边框，外框由宿主模式决定（便签无缝卡面 / 对话框输入框） -->
+            <!-- Foreground 必须显式主题化：RichTextBox 默认样式锁系统黑字、阻断窗口 TextElement.Foreground 继承（深色=黑字黑底） -->
             <RichTextBox x:Name="EditorBox" Grid.Row="0" Margin="6,2,6,4" Padding="6,4"
                          AcceptsReturn="True"
                          VerticalScrollBarVisibility="Auto" Background="Transparent" BorderThickness="0"
+                         Foreground="{DynamicResource PrimaryTextBrush}"
                          CaretBrush="{DynamicResource PrimaryTextBrush}"
                          SelectionBrush="{DynamicResource AccentBrush}"
                          SpellCheck.IsEnabled="False"

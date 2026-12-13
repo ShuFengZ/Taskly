@@ -63,7 +63,7 @@ namespace Taskly.Services
             menu.Items.Add(_resetItem);
             menu.Items.Add(new WinForms.ToolStripSeparator());
             menu.Items.Add(_exitItem);
-            menu.Renderer = new WinForms.ToolStripProfessionalRenderer(new ThemeMenuColors());
+            menu.Renderer = new ThemeMenuRenderer();
             menu.Opening += (s, e) =>
             {
                 menu.ForeColor = ThemeService.Current == AppTheme.Dark
@@ -71,6 +71,14 @@ namespace Taskly.Services
                     : Drawing.Color.FromArgb(31, 35, 40);
                 RefreshMenuImages();
                 RebuildNotesMenu();
+                // 子菜单 DropDown 不继承主菜单 ForeColor（默认系统黑）：深色下子项黑字黑底，显式同步
+                if (_notesItem != null)
+                {
+                    _notesItem.DropDown.ForeColor = menu.ForeColor;
+                    _notesItem.DropDown.Renderer = new ThemeMenuRenderer();
+                    foreach (WinForms.ToolStripItem sub in _notesItem.DropDownItems)
+                        sub.ForeColor = menu.ForeColor;
+                }
             };
 
             _notifyIcon = new WinForms.NotifyIcon
@@ -452,6 +460,27 @@ namespace Taskly.Services
             public override Drawing.Color MenuItemPressedGradientEnd => MenuItemSelected;
             public override Drawing.Color SeparatorDark => Dark ? C(60, 62, 69) : C(232, 234, 238);
             public override Drawing.Color SeparatorLight => SeparatorDark;
+        }
+
+        /// <summary>选中/按下底色直接自绘：色表选中渐变路径实测不生效（深色下仍默认浅蓝），绕开它。</summary>
+        private sealed class ThemeMenuRenderer : WinForms.ToolStripProfessionalRenderer
+        {
+            public ThemeMenuRenderer() : base(new ThemeMenuColors()) { }
+
+            protected override void OnRenderMenuItemBackground(WinForms.ToolStripItemRenderEventArgs e)
+            {
+                var item = e.Item;
+                if (item.Selected || item.Pressed)
+                {
+                    var dark = ThemeService.Current == AppTheme.Dark;
+                    using (var bg = new Drawing.SolidBrush(dark
+                        ? Drawing.Color.FromArgb(52, 54, 60)
+                        : Drawing.Color.FromArgb(238, 242, 247)))
+                        e.Graphics.FillRectangle(bg, new Drawing.Rectangle(0, 0, item.Width, item.Height));
+                    return;
+                }
+                base.OnRenderMenuItemBackground(e);
+            }
         }
     }
 }

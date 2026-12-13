@@ -49,6 +49,12 @@
 - **RichTextBox 六坑**：① 无 ValuePattern → 输入走 `Set-Clipboard` + 聚焦 + `^a^v`，读走 TextPattern 或 json 纯文本投影；② **WPF List 不可用**：默认缩进过深（标记~75px）、MarkerOffset+段落边距组合弄丢标记、负边距直接布局崩溃 → 项目符号改**文本前缀「• 」实现**（缩进天然贴左=Win10 口径），老 RTF 里的 List 加载时压平为前缀段落；前缀 Run 须继承段首格式（否则加粗选区插裸前缀变混合、回显误灭）；③ `EditingCommands` 无 ToggleStrikethrough → 手动增删 TextDecorations（保留下划线）；④ Command 与 Click 先后不可靠 → 格式开关统一 code-behind Click；⑤ 文档首尾 TextPointer 的 `.Paragraph` 为 null（落在块间）→ `GetAdjacentElement(Backward/Forward)` 兜底；⑥ 全文 `TextRange.Text` 带尾 `\r\n` → 投影 `TrimEnd('\n')`；RTF 为 ASCII+\u 转义 JSON 安全；混合选区 GetPropertyValue 返回 UnsetValue → 回显视为未开启。
 - **图标裁切**：`SidebarIconBaseStyle` 是 `Stretch=None`、路径坐标绝对值（垃圾桶到 13+描边≈13.75）；Path 布局槽小于坐标范围即裁切（12×12 槽垃圾桶只显示一半，用户截图报过）。槽须 ≥ 坐标最大值+描边/2（垃圾桶 14×14）；改图标尺寸先核 Data 坐标范围。目检截图时留意小图标完整性。
 - **空 ItemsControl 无 UIA 实体**：断言折叠/展开别拿空列表的 AutomationId 当代理（展开态也不在树里）；用空态文案或行标题当代理。
+- **x:Name ≠ AutomationId**：显式 `AutomationProperties.AutomationId` 会覆盖 x:Name 默认提供的 automation id（月份范围按钮 x:Name=MonthMenuToggle 但 AutomationId=MonthNavMenu）。定位一律用显式声明的 id；拿到 null 元素别点——PS 默认 null 属性访问不报错，`[int]$null` = 0 会静默点 (0,0)，整条链路假失败。
+- **TextBlock 多 Run 的 UIA Name**：显式 `AutomationProperties.Name` 覆盖文本内容（分数块曾挂 Name=今日完成进度 导致读不到数字）；不挂时 Name = 各 Run 文本拼接且 **Run 间再插一个空格**（「5  /  11」双空格）；断言分数按双空格格式或去空格比较。TextBlock 不支持 TextPattern（GetCurrentPattern 直接抛 InvalidOperationException）。
+- **RichTextBox 前景必须显式主题化**：默认样式把 Foreground 锁系统黑、阻断窗口 `TextElement.Foreground` 继承（浅色黑≈正文色未暴露，深色=黑字黑底，用户报过编辑对话框备注）；`FormatEditor.EditorBox` 显式 `PrimaryTextBrush`，便签与对话框同修。**二层坑**：RTF 的 `\cf0`+colortbl 会被读成 run 级**显式黑字**（本地值压过控件前景色，纯文本便签不暴露、带 RTF 便签仍黑）→ `FormatEditor.Load` RTF 路径 `StripEmbeddedForeground` 清各级本地 Foreground（v1 无字色功能，嵌入色恒为痕迹）。带 RTF 便签测试数据：`obj/notetest/assemble-note.ps1` + `rtf-payload.txt`（**勿用 ConvertTo-Json 拼 notes.json**：单元素变对象、数组包 value 壳，JsonStorage 读成空 Note 行名回退「新便签」假象）。
+- **探针双坑（本会话）**：① `ControlType` **没有 TextBlock 字段**（正确是 `Text`；按 TextBlock 定位用 ClassName 字符串或 ControlType.Text），写错条件值为 null 恒不命中且 PS 不报错；② 多显示器异缩放下合成点击被 DPI 虚拟化打偏、新窗口跟随鼠标所在显示器落位——操作前 `SetWindowPos` 把主窗钉回主显示器再点。
+- **托盘菜单验证改无头打法**（`obj/notetest/shot-tray-headless.ps1`，本地资产）：溢出区盲扫会反复右键到别家图标（NVIDIA 等，用户投诉过桌面乱弹菜单）——改为反射加载副本 exe：`TrayService` 五 Action 构造 → `Initialize()` → `SetNoteMenu` 注 provider（**scriptblock 转 Func 返回 List 必须一元逗号包裹**防 unroll）→ 反射 `_notifyIcon.ContextMenuStrip` → `menu.Show(x,y)` 触发 Opening → `ShowDropDown()` + **真实鼠标 hover** 出选中态（`Select()` 在非激活菜单不渲染）→ 截 union 矩形 → `Dispose()`。深色设置走 `ThemeService.Current` 的**私有 setter 反射**（无 WPF Application 不能 Apply）。选中底色像素对账比目检小图可靠。
+- **托盘子菜单深色两坑（已修）**：① `ToolStripMenuItem.DropDown` 不继承主菜单 ForeColor（默认系统黑）→ Opening 里显式同步 DropDown.ForeColor + 逐子项；② 色表选中渐变路径实测不生效（深色仍默认浅蓝）→ `ThemeMenuRenderer` 子类 override `OnRenderMenuItemBackground` 自绘选中/按下底。DropDown 的 Renderer 用**独立实例**勿共享主菜单实例。
 - **RichTextBox 的 ClassName ≠ TextBox**：备注换 RichTextBox 后 `FindAll(ClassName='TextBox')` 索引漂移（旧 `[1]` 变时间输入框）→ 一律按 AutomationId 定位（`TaskTitleBox`/`TaskNotesBox`）+ TextPattern 读。
 - **共用控件双身份**：格式编辑器抽为 `Views/FormatEditor`（便签窗+任务编辑框共用），身份由宿主 code-behind 设（`NoteTextBox`/便签内容 vs `TaskNotesBox`/任务备注）；`FmtBold` 等开关 AutomationId 两窗同名 → 搜索必须限定窗口子树。抽控件后旧断言全绿是重构安全网。
 - **双击卡片开编辑**：卡片标题 TextBlock 与完成 CheckBox 同名（都=任务标题）→ 按 `ClassName -eq 'TextBlock'` 过滤；两次真实点击间隔 ~90ms 触发 Border 的 `MouseBinding LeftDoubleClick`。
@@ -84,6 +90,8 @@
 # 43 项端到端（caption 三键/下拉/编辑/标题/格式五开关/置顶/几何/关开还原/转任务两路+RTF 携带/任务备注五开关与持久化/删除确认/托盘子菜单/演示切换/主题/关闭隐藏/退出Flush）
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File docs\uia-test\test.ps1
 # 期望尾行 FAILS=0；截图在 obj/notetest/out/，逐张 Read 目检
+# 今日进度卡 13 项专项（今天态进出显隐/分数与剩余逾期对 JSON/稳定分母/优先级联动/深色/真实目录零写）：
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File docs\uia-test\test-today-progress.ps1
 # 跨目录写穿排查：设 TASKLY_SAVE_LOG 后看 savelog.txt（data 与 data-demo 的 SAVE/TEXT/OPEN/CREATE 应完全隔离）
 # 老 List RTF 复现（本地探针，只读真实数据）：obj/notetest/probe17.ps1 raw-copy 真实 notes.json → probe18.ps1 点行开窗断言
 ```
@@ -91,6 +99,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File docs\uia-test\test.ps1
 - 阶段：S1 **caption 三键**（最小化→恢复/最大化切换/关闭隐藏留到 S12b 托盘单击恢复）+ 空下拉 → S2 新建+编辑+标题 → S2b **格式五开关**（全选→加粗/删除线/项目符号前缀，RTF 控制字+前缀投影+回显断言）→ S3 置顶 → S4 几何 → S5 关窗保留 → S6 开下拉**点行标题**再开还原（全选后读加粗回显）→ S7 转任务勾删（**RTF 携带断言**）→ S7b **任务备注格式**（双击卡片开编辑→**拖高窗口断言备注区拉伸**→加粗回显→加倾斜保存→再开验持久化→取消；纯文本转任务断言 NotesRtf=null）→ S8 转任务保留 → S9 下拉**行内垃圾桶**删除确认 → S10 托盘子菜单 → S11 演示切换（**caption 徽标计数**断言，弹层换 DataContext 后 UIA 失明）→ S12 深色+caption 截图+托盘子菜单开「新便签」 → S12b 关闭隐藏→托盘单击恢复 → S13 退出 Flush。
 - 演示种子格式示例验证法（临时探针，跑完删）：IEX 复用 test.ps1 函数段（§1 的 `$PSScriptRoot` 替换）→ 托盘加载演示 → 读 `<data>-demo/tasks.json` 首条断言 RTF/前缀投影 → 双击教程卡片开编辑 → `^{HOME}`+`+{DOWN}` 只选首段读加粗回显 → 截图目检 → 取消、杀副本进程。
 - 无头快速校验（存储/种子/DisplayTitle 回退链）：LoadFrom 编译产物 + 临时目录，断言 roundtrip、null 键省略、损坏备份、种子幂等、截断与回退。
+- README 图 11 重拍（本地资产不入 git）：`obj/shots/data-11/`（按图 01/11 反推重建的脱敏数据：同标题/分类/绝对日期，14 任务+1 回收站）+ `obj/notetest/shot-11.ps1` 套路（进今天态→开月份菜单→前台激活→鼠标移开→截窗矩形）。丢失时按图 01 行内容重建；今日账本口径下卡与列表完全镜像（分母=行数、分子=勾选数），data-11 的模型评审 completedAt 设为重拍当日以演示「过期但今天完成」沉底。
 - 副本与生产的差异清单（保持最小）：DataStore 环境变量重定向 + 可选保存日志；NoteService 可选生命周期日志。其余文件与生产一致。
 
 ## 6. 症状速查
