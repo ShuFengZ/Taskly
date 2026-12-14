@@ -1,3 +1,4 @@
+using System;
 using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
@@ -13,7 +14,97 @@ namespace Taskly
         {
             InitializeComponent();
             Loaded += (s, e) => ThemeService.ApplyTitleBar(this);
+            // 演示切换换 VM：订阅随 DataContext 迁移，行高立即按新数据重算
+            DataContextChanged += (s, e) =>
+            {
+                if (e.OldValue is MainViewModel old) old.Quadrant.PropertyChanged -= OnQuadrantRowEmptyChanged;
+                if (e.NewValue is MainViewModel cur) cur.Quadrant.PropertyChanged += OnQuadrantRowEmptyChanged;
+                ApplyQuadrantRowHeights();
+            };
         }
+
+        /// <summary>象限分割：空行压成格头横条（Auto），非空行按持久化比例分 Star；列宽恒按比例。</summary>
+        private void ApplyQuadrantRowHeights()
+        {
+            if (DataContext is not MainViewModel vm) return;
+            var r = vm.QuadrantRowRatio;
+            QuadRow0.Height = vm.Quadrant.Row0Empty ? GridLength.Auto : new GridLength(r, GridUnitType.Star);
+            QuadRow1.Height = vm.Quadrant.Row1Empty ? GridLength.Auto : new GridLength(1 - r, GridUnitType.Star);
+            var c = vm.QuadrantColRatio;
+            QuadCol0.Width = new GridLength(c, GridUnitType.Star);
+            QuadCol1.Width = new GridLength(1 - c, GridUnitType.Star);
+        }
+
+        private void OnQuadrantRowEmptyChanged(object? sender, PropertyChangedEventArgs e)
+        {
+            if (e.PropertyName == nameof(QuadrantViewModel.Row0Empty) || e.PropertyName == nameof(QuadrantViewModel.Row1Empty))
+                ApplyQuadrantRowHeights();
+        }
+
+        // ---------- 象限分割手动拖拽：按下捕获→移动实时改 Star 比例→松手夹紧落盘 ----------
+        private bool _quadSplitDragging;
+        private bool _quadSplitVertical;
+        private Point _quadSplitStart;
+        private double _quadSplitStartRatio;
+
+        private void OnQuadSplitDown(object sender, MouseButtonEventArgs e)
+        {
+            if (DataContext is not MainViewModel vm) return;
+            if (e.ClickCount == 2)
+            {
+                vm.QuadrantRowRatio = 0.5;
+                vm.QuadrantColRatio = 0.5;
+                ApplyQuadrantRowHeights();
+                e.Handled = true;
+                return;
+            }
+            _quadSplitVertical = ReferenceEquals(sender, QuadVSplit);
+            _quadSplitStart = e.GetPosition(QuadGrid);
+            _quadSplitStartRatio = _quadSplitVertical ? vm.QuadrantColRatio : vm.QuadrantRowRatio;
+            _quadSplitDragging = true;
+            ((Border)sender).CaptureMouse();
+            e.Handled = true;
+        }
+
+        private void OnQuadSplitMove(object sender, MouseEventArgs e)
+        {
+            if (!_quadSplitDragging || DataContext is not MainViewModel vm) return;
+            var p = e.GetPosition(QuadGrid);
+            var extent = _quadSplitVertical ? QuadGrid.ActualWidth : QuadGrid.ActualHeight;
+            if (extent <= 0) return;
+            var delta = (_quadSplitVertical ? p.X - _quadSplitStart.X : p.Y - _quadSplitStart.Y) / extent;
+            var r = ClampRatio(_quadSplitStartRatio + delta);
+            if (_quadSplitVertical)
+            {
+                QuadCol0.Width = new GridLength(r, GridUnitType.Star);
+                QuadCol1.Width = new GridLength(1 - r, GridUnitType.Star);
+            }
+            else
+            {
+                if (!vm.Quadrant.Row0Empty) QuadRow0.Height = new GridLength(r, GridUnitType.Star);
+                if (!vm.Quadrant.Row1Empty) QuadRow1.Height = new GridLength(1 - r, GridUnitType.Star);
+            }
+        }
+
+        private void OnQuadSplitUp(object sender, MouseButtonEventArgs e)
+        {
+            if (!_quadSplitDragging) return;
+            _quadSplitDragging = false;
+            ((Border)sender).ReleaseMouseCapture();
+            if (DataContext is not MainViewModel vm) return;
+            var a = _quadSplitVertical ? QuadCol0.Width : QuadRow0.Height;
+            var b = _quadSplitVertical ? QuadCol1.Width : QuadRow1.Height;
+            if (a.IsStar && b.IsStar && a.Value + b.Value > 0)
+            {
+                var r = ClampRatio(a.Value / (a.Value + b.Value));
+                if (_quadSplitVertical) vm.QuadrantColRatio = r;
+                else vm.QuadrantRowRatio = r;
+            }
+            e.Handled = true;
+        }
+
+        /// <summary>分割比例夹紧：防拖到贴边把某象限压没。</summary>
+        private static double ClampRatio(double r) => Math.Max(0.15, Math.Min(0.85, r));
 
         protected override void OnClosing(CancelEventArgs e)
         {

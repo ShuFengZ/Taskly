@@ -22,6 +22,9 @@ namespace Taskly.Models
         public int PriorityFilter { get; set; }
         /// <summary>日历当日明细面板收起状态。</summary>
         public bool PanelCollapsed { get; set; }
+        /// <summary>四象限手动分割比例（0.15–0.85）：行=上排占比，列=左列占比；双击分割线复位 0.5。</summary>
+        public double QuadrantRowRatio { get; set; } = 0.5;
+        public double QuadrantColRatio { get; set; } = 0.5;
         public int SchemaVersion { get; set; } = 1;
     }
 }

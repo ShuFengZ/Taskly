@@ -174,7 +174,8 @@ namespace Taskly.ViewModels
             foreach (var t in Tasks)
             {
                 var m = t.Model;
-                if (!IsTodayRelevant(m)) continue;
+                // HasValue 守卫供编译器推断（IsTodayRelevant 内含同检查，语义不重复）
+                if (!m.DueDate.HasValue || !IsTodayRelevant(m)) continue;
                 if (!MatchesWith(t, 0, SelectedCategory, null, false)) continue;
                 total++;
                 if (m.IsCompleted) done++;
@@ -270,6 +271,18 @@ namespace Taskly.ViewModels
 
         public bool IsCalendarView => ViewMode == 1;
         public bool IsQuadrantView => ViewMode == 2;
+
+        /// <summary>象限手动分割比例（settings 读写，拖拽结束即落盘）。</summary>
+        internal double QuadrantRowRatio
+        {
+            get => _data.Settings.QuadrantRowRatio;
+            set { _data.Settings.QuadrantRowRatio = value; _data.SaveSettings(); }
+        }
+        internal double QuadrantColRatio
+        {
+            get => _data.Settings.QuadrantColRatio;
+            set { _data.Settings.QuadrantColRatio = value; _data.SaveSettings(); }
+        }
 
         private void RaiseViewModeChanged()
         {

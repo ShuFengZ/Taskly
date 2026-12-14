@@ -24,6 +24,9 @@ namespace Taskly.ViewModels
         public int LowCount => LowTasks.Count;
         public int NoneCount => NoneTasks.Count;
         public bool IsEmptyTotal => HighTasks.Count + MediumTasks.Count + LowTasks.Count + NoneTasks.Count == 0;
+        /// <summary>行空标志：两象限皆空 → 该行压成格头横条（空行自动压扁，回收半页浪费）。</summary>
+        public bool Row0Empty => HighTasks.Count == 0 && MediumTasks.Count == 0;
+        public bool Row1Empty => LowTasks.Count == 0 && NoneTasks.Count == 0;
 
         public ICommand NewTaskInQuadrantCommand { get; }
 
@@ -49,6 +52,8 @@ namespace Taskly.ViewModels
             OnPropertyChanged(nameof(LowCount));
             OnPropertyChanged(nameof(NoneCount));
             OnPropertyChanged(nameof(IsEmptyTotal));
+            OnPropertyChanged(nameof(Row0Empty));
+            OnPropertyChanged(nameof(Row1Empty));
         }
 
         /// <summary>组内排序：完成沉底 → 截止升序（无截止最后）→ 创建时间降序（比列表少优先级维）。</summary>

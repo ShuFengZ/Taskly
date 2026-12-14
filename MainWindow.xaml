@@ -1647,6 +1647,15 @@
                     </Style>
                 </Grid.Style>
                 <Grid.Resources>
+                    <!-- 分割线：平时隐形、悬停浮底（与当日面板把手同语言）；手动拖拽改 Star 比例 -->
+                    <Style x:Key="QuadSplitterStyle" TargetType="Border">
+                        <Setter Property="Background" Value="Transparent"/>
+                        <Style.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter Property="Background" Value="{DynamicResource HoverBrush}"/>
+                            </Trigger>
+                        </Style.Triggers>
+                    </Style>
                     <!-- 卡片模板：四格共用；左双击编辑，勾选/删除与列表同命令 -->
                     <DataTemplate x:Key="QuadrantCardTemplate">
                         <Border Style="{StaticResource TaskCardBorderStyle}"
@@ -1730,9 +1739,18 @@
                         </Border>
                     </DataTemplate>
                 </Grid.Resources>
-                <UniformGrid Columns="2">
+                <!-- 2×2 动态行高：空行压成格头横条（code-behind 按 Row0/1Empty 调 Auto/Star），非空行吃剩余高度 -->
+                <Grid x:Name="QuadGrid">
+                    <Grid.RowDefinitions>
+                        <RowDefinition x:Name="QuadRow0" Height="*"/>
+                        <RowDefinition x:Name="QuadRow1" Height="*"/>
+                    </Grid.RowDefinitions>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition x:Name="QuadCol0" Width="*"/>
+                        <ColumnDefinition x:Name="QuadCol1" Width="*"/>
+                    </Grid.ColumnDefinitions>
                     <!-- 左上：高优先级 -->
-                    <Border Margin="3" CornerRadius="6" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="1"
+                    <Border Grid.Row="0" Grid.Column="0" Margin="3" CornerRadius="6" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="1"
                             Background="{DynamicResource WindowBackgroundBrush}">
                         <Grid Margin="8">
                             <Grid.RowDefinitions>
@@ -1753,6 +1771,15 @@
                                 </StackPanel>
                             </DockPanel>
                             <Grid Grid.Row="1">
+                                <Grid.Style>
+                                    <Style TargetType="Grid">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding Quadrant.Row0Empty}" Value="True">
+                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Grid.Style>
                                 <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,0,2,0">
                                     <ItemsControl ItemsSource="{Binding Quadrant.HighTasks}"
                                                   ItemTemplate="{StaticResource QuadrantCardTemplate}"/>
@@ -1774,7 +1801,7 @@
                         </Grid>
                     </Border>
                     <!-- 右上：中优先级 -->
-                    <Border Margin="3" CornerRadius="6" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="1"
+                    <Border Grid.Row="0" Grid.Column="1" Margin="3" CornerRadius="6" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="1"
                             Background="{DynamicResource WindowBackgroundBrush}">
                         <Grid Margin="8">
                             <Grid.RowDefinitions>
@@ -1795,6 +1822,15 @@
                                 </StackPanel>
                             </DockPanel>
                             <Grid Grid.Row="1">
+                                <Grid.Style>
+                                    <Style TargetType="Grid">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding Quadrant.Row0Empty}" Value="True">
+                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Grid.Style>
                                 <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,0,2,0">
                                     <ItemsControl ItemsSource="{Binding Quadrant.MediumTasks}"
                                                   ItemTemplate="{StaticResource QuadrantCardTemplate}"/>
@@ -1816,7 +1852,7 @@
                         </Grid>
                     </Border>
                     <!-- 左下：低优先级 -->
-                    <Border Margin="3" CornerRadius="6" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="1"
+                    <Border Grid.Row="1" Grid.Column="0" Margin="3" CornerRadius="6" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="1"
                             Background="{DynamicResource WindowBackgroundBrush}">
                         <Grid Margin="8">
                             <Grid.RowDefinitions>
@@ -1837,6 +1873,15 @@
                                 </StackPanel>
                             </DockPanel>
                             <Grid Grid.Row="1">
+                                <Grid.Style>
+                                    <Style TargetType="Grid">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding Quadrant.Row1Empty}" Value="True">
+                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Grid.Style>
                                 <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,0,2,0">
                                     <ItemsControl ItemsSource="{Binding Quadrant.LowTasks}"
                                                   ItemTemplate="{StaticResource QuadrantCardTemplate}"/>
@@ -1858,7 +1903,7 @@
                         </Grid>
                     </Border>
                     <!-- 右下：无优先级 -->
-                    <Border Margin="3" CornerRadius="6" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="1"
+                    <Border Grid.Row="1" Grid.Column="1" Margin="3" CornerRadius="6" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="1"
                             Background="{DynamicResource WindowBackgroundBrush}">
                         <Grid Margin="8">
                             <Grid.RowDefinitions>
@@ -1879,6 +1924,15 @@
                                 </StackPanel>
                             </DockPanel>
                             <Grid Grid.Row="1">
+                                <Grid.Style>
+                                    <Style TargetType="Grid">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding Quadrant.Row1Empty}" Value="True">
+                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Grid.Style>
                                 <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,0,2,0">
                                     <ItemsControl ItemsSource="{Binding Quadrant.NoneTasks}"
                                                   ItemTemplate="{StaticResource QuadrantCardTemplate}"/>
@@ -1899,7 +1953,36 @@
                             </Grid>
                         </Grid>
                     </Border>
-                </UniformGrid>
+                    <!-- 拖动分割：Border+手动拖拽（GridSplitter 在此嵌套结构 resize 不生效）；竖恒可拖；横仅两行皆非空；双击复位；比例持久化 -->
+                    <Border x:Name="QuadVSplit" Grid.Column="0" Grid.RowSpan="2" Width="6" HorizontalAlignment="Right"
+                            Margin="0,0,-3,0" VerticalAlignment="Stretch" Cursor="SizeWE"
+                            Style="{StaticResource QuadSplitterStyle}"
+                            ToolTip="拖动调整左右列宽，双击复位"
+                            PreviewMouseLeftButtonDown="OnQuadSplitDown" MouseMove="OnQuadSplitMove" MouseLeftButtonUp="OnQuadSplitUp"/>
+                    <Border x:Name="QuadHSplit" Grid.Row="0" Grid.ColumnSpan="2" Height="6" VerticalAlignment="Bottom"
+                            Margin="0,0,0,-3" HorizontalAlignment="Stretch" Cursor="SizeNS"
+                            ToolTip="拖动调整上下行高，双击复位"
+                            PreviewMouseLeftButtonDown="OnQuadSplitDown" MouseMove="OnQuadSplitMove" MouseLeftButtonUp="OnQuadSplitUp">
+                        <Border.Style>
+                            <Style TargetType="Border" BasedOn="{StaticResource QuadSplitterStyle}">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Quadrant.Row0Empty}" Value="True">
+                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding Quadrant.Row1Empty}" Value="True">
+                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Border.Style>
+                    </Border>
+                </Grid>
+                <!-- 四格全空：居中提示（压扁后四横条在顶，空白区给提示） -->
+                <TextBlock Text="暂无任务 — 点各象限格头「＋ 新建」添加，或调整侧栏筛选"
+                           HorizontalAlignment="Center" VerticalAlignment="Center"
+                           IsHitTestVisible="False"
+                           Foreground="{DynamicResource SecondaryTextBrush}"
+                           Visibility="{Binding Quadrant.IsEmptyTotal, Converter={StaticResource BoolToVis}}"/>
             </Grid>
         </Grid>
     </Grid>
