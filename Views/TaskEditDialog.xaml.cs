@@ -40,6 +40,17 @@ namespace Taskly.Views
             RecurrenceBox.ItemsSource = new[] { "不重复", "每天", "每周", "每月", "工作日" };
             RecurrenceBox.SelectedIndex = Math.Max(0, (int)task.Recurrence);
 
+            // 完成时间只读徽章卡：取消勾选会清空 CompletedAt，下次开窗自然隐藏
+            if (task.IsCompleted && task.CompletedAt.HasValue)
+            {
+                var at = task.CompletedAt.Value;
+                CompletedAtTimeRun.Text = FriendlyCompletedTime(at);
+                var days = (DateTime.Today - at.Date).Days;
+                CompletedAtAgoRun.Text = days >= 2 ? $" · {days} 天前" : string.Empty;
+                CompletedAtCard.ToolTip = "完成于 " + at.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture);
+                CompletedAtCard.Visibility = Visibility.Visible;
+            }
+
             // 可挂分类 = 无子分类者 + 叶子；有子分类的一级插入不可选分组标题行；按一级配色防误选（与侧栏色点共用调色板）
             var options = new List<CategoryOption>
             {
@@ -118,6 +129,19 @@ namespace Taskly.Views
             }
             DueDatePicker.CalendarOpened += (s, e) => Dispatcher.BeginInvoke(new Action(() => StylePopupCalendar(DueDatePicker)));
             StartDatePicker.CalendarOpened += (s, e) => Dispatcher.BeginInvoke(new Action(() => StylePopupCalendar(StartDatePicker)));
+        }
+
+        /// <summary>完成时间友好格式：今天/昨天 + HH:mm；其余 M/d HH:mm，跨年补年份（与列表日期友好文本同语言）。</summary>
+        private static string FriendlyCompletedTime(DateTime t)
+        {
+            var today = DateTime.Today;
+            var day = t.Date;
+            string datePart;
+            if (day == today) datePart = "今天";
+            else if (day == today.AddDays(-1)) datePart = "昨天";
+            else if (day.Year != today.Year) datePart = t.ToString("yyyy/M/d", CultureInfo.InvariantCulture);
+            else datePart = t.ToString("M/d", CultureInfo.InvariantCulture);
+            return datePart + " " + t.ToString("HH:mm", CultureInfo.InvariantCulture);
         }
 
         /// <summary>Popup 的子内容在独立视觉树（单独 HWND）中，视觉树遍历和 DynamicResource 都跨不过去，

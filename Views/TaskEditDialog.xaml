@@ -115,6 +115,27 @@
                               AutomationProperties.AutomationId="RecurrenceBox"
                               ToolTip="完成时自动生成下一次任务"/>
 
+                    <!-- 完成时间徽章卡（只读）：仅已完成时显示；与今日进度卡同族画刷，浅/深双主题 -->
+                    <Border x:Name="CompletedAtCard" Margin="0,12,0,0" HorizontalAlignment="Left"
+                            CornerRadius="6" Padding="8,4"
+                            Background="{DynamicResource TodayCardBackgroundBrush}"
+                            Visibility="Collapsed">
+                        <StackPanel Orientation="Horizontal">
+                            <!-- 圆圈勾：坐标最大 12.5 + 描边/2 < 14 槽，不裁切 -->
+                            <Path Width="14" Height="14" Margin="0,0,6,0" VerticalAlignment="Center"
+                                  Stroke="{DynamicResource TodayFillBrush}" StrokeThickness="1.6"
+                                  StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                                  Data="M 1.5,7 A 5.5,5.5 0 1 1 12.5,7 A 5.5,5.5 0 1 1 1.5,7 Z M 4.6,7 L 6.3,8.7 L 9.6,5.2"/>
+                            <TextBlock x:Name="CompletedAtText" VerticalAlignment="Center"
+                                       AutomationProperties.AutomationId="CompletedAtText">
+                                <Run Text="完成于 " Foreground="{DynamicResource TodayTextBrush}"/>
+                                <Run x:Name="CompletedAtTimeRun" FontWeight="SemiBold"
+                                     Foreground="{DynamicResource TodayFillBrush}"/>
+                                <Run x:Name="CompletedAtAgoRun" Foreground="{DynamicResource TodayTextBrush}"/>
+                            </TextBlock>
+                        </StackPanel>
+                    </Border>
+
                     <!-- 仅便签转任务路径显示（offerDeleteNote），通用编辑路径恒隐藏 -->
                     <CheckBox x:Name="DeleteNoteCheck" Content="同时删除这条便签（删除后无法恢复）"
                               Visibility="Collapsed" Margin="0,12,0,0"
