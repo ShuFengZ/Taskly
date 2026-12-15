@@ -189,7 +189,8 @@
                                 <Setter Property="Data" Value="M 4.5,4.5 H 11.5 V 11.5 H 4.5 Z"/>
                                 <Style.Triggers>
                                     <DataTrigger Binding="{Binding WindowState, RelativeSource={RelativeSource AncestorType=Window}}" Value="Maximized">
-                                        <Setter Property="Data" Value="M 6.5,4.5 H 11.5 V 9.5 M 4.5,6.5 V 11.5 H 9.5"/>
+                                        <!-- 经典还原 ❐：前完整方 + 后方块顶/右边；旧版前方可不闭合像断角 -->
+                                        <Setter Property="Data" Value="M 6.5,4.5 H 11.5 V 9.5 M 4.5,6.5 H 9.5 V 11.5 H 4.5 Z"/>
                                     </DataTrigger>
                                 </Style.Triggers>
                             </Style>

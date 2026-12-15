@@ -1,8 +1,11 @@
 using System;
 using System.ComponentModel;
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Interop;
+using System.Windows.Media;
 using Taskly.Services;
 using Taskly.ViewModels;
 
@@ -154,6 +157,47 @@ namespace Taskly
         /// <summary>标题栏最大化/还原切换（图标 glyph 由 WindowState 触发器换）。</summary>
         private void OnCaptionMaxClick(object sender, RoutedEventArgs e)
             => WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
+
+        protected override void OnSourceInitialized(EventArgs e)
+        {
+            base.OnSourceInitialized(e);
+            var hwnd = new WindowInteropHelper(this).Handle;
+            HwndSource.FromHwnd(hwnd)?.AddHook(WndProc);
+        }
+
+        /// <summary>WM_GETMINMAXINFO：WindowStyle=None 最大化默认按整屏（盖任务栏），夹到所在显示器工作区；
+        /// 最小追踪尺寸按 DIP×DPI 换算物理像素（多显示器异缩放正确）。</summary>
+        private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
+        {
+            if (msg == WmGetMinMaxInfo)
+            {
+                var mmi = Marshal.PtrToStructure<MinMaxInfo>(lParam);
+                var monitor = MonitorFromWindow(hwnd, MonitorDefaultToNearest);
+                var mi = new MonitorInfo { cbSize = Marshal.SizeOf<MonitorInfo>() };
+                if (GetMonitorInfo(monitor, ref mi))
+                {
+                    mmi.ptMaxPosition.X = mi.rcWork.Left - mi.rcMonitor.Left;
+                    mmi.ptMaxPosition.Y = mi.rcWork.Top - mi.rcMonitor.Top;
+                    mmi.ptMaxSize.X = mi.rcWork.Right - mi.rcWork.Left;
+                    mmi.ptMaxSize.Y = mi.rcWork.Bottom - mi.rcWork.Top;
+                }
+                var dpi = VisualTreeHelper.GetDpi(this);
+                mmi.ptMinTrackSize.X = (int)(MinWidth * dpi.DpiScaleX);
+                mmi.ptMinTrackSize.Y = (int)(MinHeight * dpi.DpiScaleY);
+                Marshal.StructureToPtr(mmi, lParam, true);
+                handled = true;
+            }
+            return IntPtr.Zero;
+        }
+
+        private const int WmGetMinMaxInfo = 0x0024;
+        private const int MonitorDefaultToNearest = 2;
+        [DllImport("user32.dll")] private static extern IntPtr MonitorFromWindow(IntPtr hwnd, int flags);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern bool GetMonitorInfo(IntPtr hMonitor, ref MonitorInfo lpmi);
+        [StructLayout(LayoutKind.Sequential)] private struct WinPoint { public int X; public int Y; }
+        [StructLayout(LayoutKind.Sequential)] private struct WinRect { public int Left, Top, Right, Bottom; }
+        [StructLayout(LayoutKind.Sequential)] private struct MonitorInfo { public int cbSize; public WinRect rcMonitor; public WinRect rcWork; public int dwFlags; }
+        [StructLayout(LayoutKind.Sequential)] private struct MinMaxInfo { public WinPoint ptReserved, ptMaxSize, ptMaxPosition, ptMinTrackSize, ptMaxTrackSize; }
 
         private void OnCaptionMinClick(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
 
