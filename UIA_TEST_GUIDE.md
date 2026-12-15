@@ -82,7 +82,7 @@
 - DPI：PS 侧 `SetProcessDPIAware()`；WPF 存的是 DIP，与 SetWindowPos 的像素比较要除 `Graphics.DpiX/96`。
 - 置顶断言：`GetWindowLong(hwnd, -20) & 0x8`。
 - **截图逐张目检**（历史教训：漏复核被用户发现）；Read 每张 PNG 确认渲染而非只看断言。
-- 环境偶发干扰（用户动鼠标/ shell 慢）会造成 tray 链路偶发失败：失败先复跑一次再定性，别急着改生产代码。
+- 环境偶发干扰（用户动鼠标/ shell 慢）会造成 tray 链路偶发失败：失败先复跑一次再定性，别急着改生产代码。**回归必须在机器空闲时跑**：用户真实鼠标/键盘会干扰合成点击（实测 caption-min-restore 连挂两轮、空闲复跑 43/43 全绿；Invoke 路径不受影响可作对照）。
 
 ## 5. 回归资产与运行方式
 
