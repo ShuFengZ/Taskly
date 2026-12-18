@@ -185,5 +185,10 @@ namespace Taskly.ViewModels
         public bool IsSelectedCard => ReferenceEquals(_owner.SelectedCard, this);
 
         internal void RaiseIsSelectedCard() => OnPropertyChanged(nameof(IsSelectedCard));
+
+        /// <summary>当前搜索关键词（主 VM SearchText 去空白）：标题/备注预览命中高亮用，搜索变化时主 VM 逐行通知。</summary>
+        public string SearchKeyword => _owner.SearchText.Trim();
+
+        internal void RaiseSearchKeyword() => OnPropertyChanged(nameof(SearchKeyword));
     }
 }

@@ -58,7 +58,15 @@ namespace Taskly.ViewModels
         public string SearchText
         {
             get => _searchText;
-            set { if (SetProperty(ref _searchText, value)) RefreshView(); }
+            set
+            {
+                if (SetProperty(ref _searchText, value))
+                {
+                    // 命中高亮读行 VM 的 SearchKeyword：搜索变化逐行通知，与视图刷新同帧生效
+                    foreach (var t in Tasks) t.RaiseSearchKeyword();
+                    RefreshView();
+                }
+            }
         }
 
         /// <summary>0=全部 1=未完成 2=已完成 3=回收站</summary>

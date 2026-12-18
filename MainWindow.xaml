@@ -3,6 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:conv="clr-namespace:Taskly.Converters"
         xmlns:models="clr-namespace:Taskly.Models"
+        xmlns:views="clr-namespace:Taskly.Views"
         Title="Taskly - 个人待办" Height="787.5" Width="1400" MinWidth="1120" MinHeight="680"
         WindowStartupLocation="CenterScreen"
         WindowStyle="None"
@@ -1096,7 +1097,9 @@
                                                Fill="{Binding Priority, Converter={StaticResource PriorityToBrush}}"/>
 
                                     <StackPanel Grid.Column="2" VerticalAlignment="Center">
-                                        <TextBlock Text="{Binding Title}" FontSize="14" TextTrimming="CharacterEllipsis">
+                                        <!-- 标题命中搜索关键词着强调色（HighlightText 附加属性拆 Inlines） -->
+                                        <TextBlock views:HighlightText.Text="{Binding Title}" views:HighlightText.Keyword="{Binding SearchKeyword}"
+                                                   FontSize="14" TextTrimming="CharacterEllipsis">
                                             <TextBlock.ToolTip>
                                                 <ToolTip Content="{Binding}" ContentTemplate="{StaticResource TaskTip}"/>
                                             </TextBlock.ToolTip>
@@ -1112,12 +1115,13 @@
                                                 </Style>
                                             </TextBlock.Style>
                                         </TextBlock>
-                                        <TextBlock Text="{Binding NotesPreview}" FontSize="12" TextTrimming="CharacterEllipsis"
+                                        <TextBlock views:HighlightText.Text="{Binding NotesPreview}" views:HighlightText.Keyword="{Binding SearchKeyword}"
+                                                   FontSize="12" TextTrimming="CharacterEllipsis"
                                                    Foreground="{DynamicResource SecondaryTextBrush}">
                                             <TextBlock.Style>
                                                 <Style TargetType="TextBlock">
                                                     <Style.Triggers>
-                                                        <Trigger Property="Text" Value="">
+                                                        <Trigger Property="views:HighlightText.Text" Value="">
                                                             <Setter Property="Visibility" Value="Collapsed"/>
                                                         </Trigger>
                                                     </Style.Triggers>
@@ -1443,7 +1447,8 @@
                                                                     </MultiBinding>
                                                                 </TextBlock.Text>
                                                             </TextBlock>
-                                                            <TextBlock Text="{Binding Title}" FontSize="11" TextTrimming="CharacterEllipsis">
+                                                            <TextBlock views:HighlightText.Text="{Binding Title}" views:HighlightText.Keyword="{Binding SearchKeyword}"
+                                                                       FontSize="11" TextTrimming="CharacterEllipsis">
                                                                 <TextBlock.Style>
                                                                     <Style TargetType="TextBlock">
                                                                         <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}"/>
@@ -1558,7 +1563,7 @@
                                                     <Rectangle Grid.Column="1" Width="3" Height="14" RadiusX="1.5" RadiusY="1.5"
                                                                VerticalAlignment="Top" Margin="0,1,6,0"
                                                                Fill="{Binding Priority, Converter={StaticResource PriorityToBrush}}"/>
-                                                    <TextBlock Grid.Column="2" Text="{Binding Title}" FontSize="12.5"
+                                                    <TextBlock Grid.Column="2" views:HighlightText.Text="{Binding Title}" views:HighlightText.Keyword="{Binding SearchKeyword}" FontSize="12.5"
                                                                TextWrapping="Wrap" MaxHeight="34" TextTrimming="CharacterEllipsis"
                                                                VerticalAlignment="Top">
                                                         <TextBlock.ToolTip>
@@ -1684,7 +1689,7 @@
                                     <Rectangle Grid.Column="1" Width="3" Height="14" RadiusX="1.5" RadiusY="1.5"
                                                VerticalAlignment="Top" Margin="0,1,6,0"
                                                Fill="{Binding Priority, Converter={StaticResource PriorityToBrush}}"/>
-                                    <TextBlock Grid.Column="2" Text="{Binding Title}" FontSize="12.5"
+                                    <TextBlock Grid.Column="2" views:HighlightText.Text="{Binding Title}" views:HighlightText.Keyword="{Binding SearchKeyword}" FontSize="12.5"
                                                TextWrapping="Wrap" MaxHeight="34" TextTrimming="CharacterEllipsis"
                                                VerticalAlignment="Top">
                                         <TextBlock.ToolTip>

@@ -17,6 +17,7 @@
 - **筛选叠加可视化**：状态 × 优先级 × 分类 × 搜索同时生效（AND）；列表上方活跃筛选 chips 条（并排展示、可单删、可清除全部，无筛选时隐藏）；侧栏组标题非默认时点亮并带当前值（如「优先级 · 高」）
 - **优先级筛选**：侧栏「全部/高/中/低/无」分段控件（高/中/低带优先级色点，与列表色条同色），与状态/分类/搜索叠加，选择持久化
 - 分类过滤 + 关键字搜索（标题与备注，可叠加）；侧栏分类行按一级分类显示**色点**（与编辑对话框下拉同色，子分类缩进同色）
+- **搜索命中高亮**：关键词在任务标题 / 备注预览中以主题强调色着色（不区分大小写、忽略首尾空白，与筛选同口径），列表卡片、日历格子条、当日面板行、四象限卡片同步显示；清空搜索框即恢复
 - **月份筛选（列表/四象限独立）**：列表/四象限主区上方有 ‹ 月份 › 翻月导航 + 月份范围下拉（**按钮文案反映当前态：今天的事 / 全部月份 / 当前月份 / 指定月份**；菜单三档带线性图标：当前月份 / 全部月份 / 今天的事，带当前态勾选）；**今天** = 今天到期 + 过期未完成 + 跨天覆盖今天 + 过期但今天完成（已完成沉底，历史迟完成不入），无截止任务不入，**与状态/分类/搜索叠加**（今天 × 未完成 = 今天待办），绕过月份筛选（翻月与标题隐藏、只留范围按钮供退出）；**进日历视图自动回当前月份**；与日历显示月**各自独立**；默认当月，重启回当月；全部月份态下标题显示字面掩码「XXXX年XX月」（任意月），‹ › 仍可点（点即按当月上/下月重新锁月）
 - **今日进度卡**：今天态下范围按钮左侧紧贴薄荷绿迷你卡（浅/深双主题画刷变体）：完成进度大分数 + 一任务一格的分段条（>20 任务自动转连续条）+ 剩余/逾期计数；**今日账本口径，与列表完全镜像**（分母=列表行数、分子=列表勾选数）：今天到期/跨天覆盖今天 + 过期未完成 + 过期但今天完成；**历史迟完成不入账**；今天勾选完成过期任务留账沉底、分数照涨，次日自动出账；跟随优先级/分类/搜索、不跟状态；空态显示「今天暂无安排」；非今天态与日历/回收站隐藏；跨午夜自动重算
 - **剩余天数**：列表/面板日期后追加「还有N天 / 今天 / 明天 / 已过期N天」（按截止日自然日差，跨天事件按结束时间）；今明两天 accent 强调、过期红色；ToolTip 同步显示
@@ -208,7 +209,8 @@ Taskly/
 │                      ViewModelBase / RelayCommand
 ├── Converters/        优先级色点 / 日期友好文本 / 格子时间(按日换算) 等
 ├── Views/             TaskEditDialog / CategoryManageDialog / ExportMonthDialog /
-│                      NoteWindow / FormatEditor（便签+任务备注共用格式编辑器）/ CategoryOption
+│                      NoteWindow / FormatEditor（便签+任务备注共用格式编辑器）/ CategoryOption /
+│                      HighlightText（搜索命中关键词高亮：TextBlock 附加属性拆 Inlines）
 ├── Themes/            Light.xaml / Dark.xaml（同名画刷键）/ Controls.xaml（隐式样式 + 侧栏、分段控件等具名样式）
 ├── MainWindow.xaml    自绘标题栏（便签入口+最小化/最大化/关闭）+ 列表/日历/四象限三视图主界面（回收站为列表形态）
 ├── App.xaml(.cs)      组合根与生命周期（托盘常驻、退出落盘）
@@ -242,4 +244,6 @@ Taskly/
 - Win10 DWM 标题栏换色需 `SetWindowPos(FRAMECHANGED)` + `InvalidateRect/UpdateWindow` + `WM_NCACTIVATE` 强制完整重组
 - net48 无 record/init/DateOnly/Range/x:Bind；含中文的 PowerShell 脚本需 UTF-8 BOM
 - 依赖属性的本地值优先级高于 Style 触发器：要由 DataTrigger 控制的属性（如 Margin）默认值须写在 Style 里，不能直接写在元素上
+- RichTextBox 会给文档隐式落 `PagePadding = 5,0,5,0`（叠在控件 Padding 之外）：按 Margin + Padding 手算的文字原点会左偏 5px，水印/覆盖层对齐光标时必须把它算进去
+- TextBlock 一旦用 Inlines（如搜索高亮 HighlightText），点在文字上的 `OriginalSource` 是 Run（ContentElement，非 Visual）：`VisualTreeHelper.GetParent` 会抛 InvalidOperationException 闪退；向上找父级统一走 `MainWindow.AncestorsOf`（非 Visual 先经逻辑父级回到宿主 TextBlock）
 - 实机 UIA 自测的坑与可复用脚本见 `UIA_TEST_GUIDE.md`（`docs/uia-test/test.ps1` 43 项回归；托盘/MessageBox/Popup/RichTextBox 定位手法与 PS 编码坑）

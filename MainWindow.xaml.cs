@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.ComponentModel;
 using System.Runtime.InteropServices;
 using System.Windows;
@@ -204,16 +205,30 @@ namespace Taskly
         /// <summary>关闭走 Closing → 隐藏到托盘（App.HandleMainWindowClosing）。</summary>
         private void OnCaptionCloseClick(object sender, RoutedEventArgs e) => Close();
 
+        /// <summary>自 click 源向上枚举祖先（含自身）。TextBlock 走 Inlines 后，点在文字上的 OriginalSource 是 Run
+        /// （ContentElement，非 Visual），VisualTreeHelper.GetParent 会抛 InvalidOperationException：
+        /// 非 Visual 先经逻辑父级回到宿主 TextBlock（搜索高亮后点卡片文字闪退的根因）。</summary>
+        private static IEnumerable<DependencyObject> AncestorsOf(DependencyObject? start)
+        {
+            var current = start;
+            while (current != null)
+            {
+                yield return current;
+                current = current is Visual || current is System.Windows.Media.Media3D.Visual3D
+                    ? VisualTreeHelper.GetParent(current)
+                    : LogicalTreeHelper.GetParent(current);
+            }
+        }
+
         /// <summary>便签行 body 点击 = 开窗（删除按钮自身处理事件，不触发行点击；照任务卡选中同款判定）。</summary>
         private void OnNoteRowMouseDown(object sender, MouseButtonEventArgs e)
         {
             if (e.ChangedButton != MouseButton.Left) return;
             var border = sender as Border;
-            var source = e.OriginalSource as DependencyObject;
-            while (source != null && source != border)
+            foreach (var source in AncestorsOf(e.OriginalSource as DependencyObject))
             {
+                if (ReferenceEquals(source, border)) break;
                 if (source is System.Windows.Controls.Primitives.ButtonBase) return;
-                source = System.Windows.Media.VisualTreeHelper.GetParent(source);
             }
             if (border?.DataContext is NoteRow row)
             {
@@ -228,11 +243,10 @@ namespace Taskly
         {
             if (e.ClickCount != 2) return;
             // 双击箭头按钮时由其自身命令处理，避免双重切换
-            var source = e.OriginalSource as DependencyObject;
-            while (source != null && source != sender)
+            foreach (var source in AncestorsOf(e.OriginalSource as DependencyObject))
             {
+                if (ReferenceEquals(source, sender)) break;
                 if (source is System.Windows.Controls.Button) return;
-                source = System.Windows.Media.VisualTreeHelper.GetParent(source);
             }
             if ((sender as ListBoxItem)?.DataContext is CategoryViewModel category && category.IsParent)
             {
@@ -246,11 +260,10 @@ namespace Taskly
         private void OnTaskCardMouseDown(object sender, MouseButtonEventArgs e)
         {
             if (e.ClickCount != 1 || sender is not Border card) return;
-            var source = e.OriginalSource as DependencyObject;
-            while (source != null && source != card)
+            foreach (var source in AncestorsOf(e.OriginalSource as DependencyObject))
             {
+                if (ReferenceEquals(source, card)) break;
                 if (source is System.Windows.Controls.Primitives.ButtonBase) return;
-                source = System.Windows.Media.VisualTreeHelper.GetParent(source);
             }
             if (DataContext is MainViewModel vm) vm.SelectCard(card.DataContext as TodoItemViewModel);
         }
@@ -259,12 +272,8 @@ namespace Taskly
         protected override void OnPreviewMouseLeftButtonDown(MouseButtonEventArgs e)
         {
             base.OnPreviewMouseLeftButtonDown(e);
-            var source = e.OriginalSource as DependencyObject;
-            while (source != null)
-            {
+            foreach (var source in AncestorsOf(e.OriginalSource as DependencyObject))
                 if (source is Border b && b.DataContext is TodoItemViewModel) return;
-                source = System.Windows.Media.VisualTreeHelper.GetParent(source);
-            }
             if (DataContext is MainViewModel vm) vm.SelectCard(null);
         }
     }
