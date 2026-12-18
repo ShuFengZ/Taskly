@@ -25,14 +25,16 @@
    Remove-Item -Recurse -Force $out
    ```
    或等用户从托盘退出后再重试主构建。
-6. **dist 重打包的两个坑**（UI 改动推送时按用户要求一并重打 `dist\Taskly.zip`）：
-   - `Compress-Archive` 对**正在运行的 exe/dll 是独占读**，会失败；且 `-Force` 会**先删旧 zip**，失败后旧包就没了。可靠流程：先用 `Copy-Item`（读共享，可拷贝运行中的文件）把三件套拷到暂存目录，再从暂存目录压缩：
+6. **dist 重打包的两个坑**（UI 改动推送时按用户要求一并重打 dist 包）：
+   - **命名带时间戳**：`dist\Taskly-yyyyMMdd-HHmm.zip`，每次打包都是独立产物，**不覆盖旧包**（可随时拿前一个 zip 回退）。本地文件名与 Release 资产名无关——上传时资产名仍用 `Taskly.zip`（README 直链 `releases/latest/download/Taskly.zip` 依赖它）。
+   - `Compress-Archive` 对**正在运行的 exe/dll 是独占读**，会失败；且 `-Force` 会**先删旧 zip**，失败后旧包就没了。可靠流程：先用 `Copy-Item`（读共享，可拷贝运行中的文件）把三件套拷到暂存目录，再从暂存目录压缩；不加 `-Force`，同一分钟内重打会报错而不是悄悄覆盖：
      ```powershell
      $stage = "D:\CSharpForAutoCAD\Taskly\obj\zipstage"
      Remove-Item $stage -Recurse -Force -ErrorAction SilentlyContinue
      New-Item -ItemType Directory -Path $stage | Out-Null
      Copy-Item "bin\Release\net48\Taskly.exe","bin\Release\net48\Newtonsoft.Json.dll","bin\Release\net48\Taskly.exe.config" $stage
-     Compress-Archive -Path "$stage\*" -DestinationPath "dist\Taskly.zip" -Force
+     $zip = "dist\Taskly-{0}.zip" -f (Get-Date -Format "yyyyMMdd-HHmm")
+     Compress-Archive -Path "$stage\*" -DestinationPath $zip
      Remove-Item $stage -Recurse -Force
      ```
    - zip 须由 **Release** 输出打包（`dotnet build Taskly.csproj -c Release`），三件套即可：`Taskly.exe` + `Newtonsoft.Json.dll` + `Taskly.exe.config`。
@@ -100,7 +102,7 @@ cd "D:\CSharpForAutoCAD\Taskly" && git --no-pager log -1 --pretty=format:'%h %s'
 
 ### 步骤 6（按需）：UI 改动时重打 dist 包
 
-界面有改动的提交，推送后按前置知识第 6 条流程重打 `dist\Taskly.zip`，并向用户报告包内三件套的大小。`dist/` 不入 git，zip 无需提交。
+界面有改动的提交，推送后按前置知识第 6 条流程重打 dist 包（`dist\Taskly-yyyyMMdd-HHmm.zip`，不覆盖旧包），并向用户报告包名与包内三件套的大小。`dist/` 不入 git，zip 无需提交。
 
 ---
 
@@ -148,7 +150,7 @@ git --no-pager log -1 --pretty=format:'%h %s' && echo "" && git status -sb | hea
 - 本地分支 `main` 跟踪 `origin/main`
 - `.gitignore` 已忽略：`bin/`、`obj/`、`dist/`、`.vs/`、`.idea/`、`.vscode/`、`packages/`、`*.log` 等
 - 仓库跟踪内容：全部源码（`Models/`、`ViewModels/`、`Views/`、`Services/`、`Converters/`、`Themes/`）、`MainWindow.xaml(.cs)`、`App.xaml(.cs)`、`app.ico`、`Taskly.csproj`、`Taskly.sln`、`README.md`、`GIT_PUSH_GUIDE.md`、`docs/screenshots/`（九张 README 截图）
-- `dist\Taskly.zip` 是发布包，**不入 git**；UI 改动推送时用 Release 输出重打（见前置知识第 6 条）
+- `dist\Taskly-yyyyMMdd-HHmm.zip` 是本地发布包（时间戳命名、不覆盖旧包），**不入 git**；UI 改动推送时用 Release 输出重打（见前置知识第 6 条）
 - README 截图重拍有安全流程：`obj/uicheck` 临时副本 + `TASKLY_DATA_DIR` 环境变量重定向 + 脱敏演示数据，**绝不碰 `%AppData%\Taskly` 真实数据**；含中文的 PowerShell 脚本须保存为 UTF-8 **带 BOM**（PS 5.1 无 BOM 会按 ANSI 读出乱码）
 
 ---
@@ -162,5 +164,5 @@ git --no-pager log -1 --pretty=format:'%h %s' && echo "" && git status -sb | hea
 3. 凭据：用户级 `credential.helper` 指向失效的便携 GCM，但 git 会回退系统级真 `manager`（Windows 凭据管理器）——`"protocol=https`nhost=github.com`n`n" | git credential fill`（设 `GIT_TERMINAL_PROMPT=0`）可静默取到 push 同款 token；**token 全程不回显**。
 4. `Invoke-RestMethod -Method Post .../releases`，headers 带 `Authorization: token …`、`Accept: application/vnd.github+json`、**User-Agent 必填**；body 用 UTF8 字节 + `application/json; charset=utf-8`。
 5. **坑**：`Get-Content -Raw` 返回的字符串带 PSPath 等元数据，`ConvertTo-Json` 会把 body 序列化成对象 → GitHub 422；先 `[string]` 强转剥元数据。422 详情在 `$_.ErrorDetails.Message`（Response 流已被读空）。
-6. 上传：响应 `upload_url` 去掉 `{?name,label}` 后 `?name=Taskly.zip`，`-Method Post -InFile dist\Taskly.zip -ContentType application/zip`。
+6. 上传：响应 `upload_url` 去掉 `{?name,label}` 后 `?name=Taskly.zip`（资产名固定，本地包名带时间戳），`-Method Post -InFile dist\Taskly-<yyyyMMdd-HHmm>.zip -ContentType application/zip`。
 7. 验证：`releases/latest` 的 tag/assets；README 直链 `releases/latest/download/Taskly.zip` 用 `Invoke-WebRequest -Method Head` 应 200 且 Content-Length 等于 zip 字节数；release 正文落盘 Read 核对中文（控制台码页乱码是显示问题）。
