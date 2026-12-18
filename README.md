@@ -245,5 +245,6 @@ Taskly/
 - net48 无 record/init/DateOnly/Range/x:Bind；含中文的 PowerShell 脚本需 UTF-8 BOM
 - 依赖属性的本地值优先级高于 Style 触发器：要由 DataTrigger 控制的属性（如 Margin）默认值须写在 Style 里，不能直接写在元素上
 - RichTextBox 会给文档隐式落 `PagePadding = 5,0,5,0`（叠在控件 Padding 之外）：按 Margin + Padding 手算的文字原点会左偏 5px，水印/覆盖层对齐光标时必须把它算进去
+- TextBox 的文字渲染（TextBoxView）自带约 2px 水平偏移，与 Padding 无关：Tag 水印要对齐输入光标须额外 `Margin="2,0,0,0"`（隐式 TextBox 模板与 DatePickerTextBox 模板均已补偿）
 - TextBlock 一旦用 Inlines（如搜索高亮 HighlightText），点在文字上的 `OriginalSource` 是 Run（ContentElement，非 Visual）：`VisualTreeHelper.GetParent` 会抛 InvalidOperationException 闪退；向上找父级统一走 `MainWindow.AncestorsOf`（非 Visual 先经逻辑父级回到宿主 TextBlock）
 - 实机 UIA 自测的坑与可复用脚本见 `UIA_TEST_GUIDE.md`（`docs/uia-test/test.ps1` 43 项回归；托盘/MessageBox/Popup/RichTextBox 定位手法与 PS 编码坑）

@@ -32,9 +32,11 @@
                             <ScrollViewer x:Name="PART_ContentHost" Focusable="False"
                                           HorizontalScrollBarVisibility="{Binding (ScrollViewer.HorizontalScrollBarVisibility), RelativeSource={RelativeSource TemplatedParent}}"
                                           VerticalScrollBarVisibility="{Binding (ScrollViewer.VerticalScrollBarVisibility), RelativeSource={RelativeSource TemplatedParent}}"/>
+                            <!-- 水印左移会偏：TextBoxView 渲染文字有约 2px 内建偏移（与 Padding 无关），
+                                 Margin 2 补齐，使占位首字与输入光标同一 x（同 DatePickerTextBox 模板的 6/8 补偿） -->
                             <TextBlock x:Name="Watermark" Text="{TemplateBinding Tag}"
                                        Foreground="{DynamicResource SecondaryTextBrush}"
-                                       Padding="{TemplateBinding Padding}"
+                                       Margin="2,0,0,0" Padding="{TemplateBinding Padding}"
                                        VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
                                        IsHitTestVisible="False" Visibility="Collapsed"/>
                         </Grid>
