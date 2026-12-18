@@ -31,8 +31,10 @@
                          SpellCheck.IsEnabled="False"
                          TextChanged="OnTextChanged" SelectionChanged="OnSelectionChanged"/>
 
-            <!-- 水印（可选）：仅空态显示，不挡点击；位置对齐编辑区文字原点 -->
-            <TextBlock x:Name="WatermarkText" Grid.Row="0" Margin="12,6,6,0" VerticalAlignment="Top"
+            <!-- 水印（可选）：仅空态显示，不挡点击；位置对齐编辑区文字原点（= 光标）。
+                 左 17 = RichTextBox Margin 6 + Padding 6 + FlowDocument 隐式 PagePadding 左 5（RichTextBox 宿主时自动落 5,0,5,0，叠在 Padding 之外）；
+                 上 6 = Margin 2 + Padding 4。少了这 5px 光标会落在水印首字里 -->
+            <TextBlock x:Name="WatermarkText" Grid.Row="0" Margin="17,6,6,0" VerticalAlignment="Top"
                        Foreground="{DynamicResource SecondaryTextBrush}" IsHitTestVisible="False"
                        Visibility="Collapsed"/>
 
