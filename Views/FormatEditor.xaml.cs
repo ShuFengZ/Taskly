@@ -18,10 +18,23 @@ namespace Taskly.Views
     {
         private bool _loading;
 
+        /// <summary>行距倍数：相对字号（1.3 倍字高，备注多行时不再像默认那样疏成两倍）。</summary>
+        private const double LineHeightFactor = 1.3;
+
         public FormatEditor()
         {
             InitializeComponent();
+            ApplyLineSpacing();
             UpdateWatermark();
+        }
+
+        /// <summary>文档级行距：FlowDocument 的 LineHeight/LineStackingStrategy 会被所有段落继承（含回车新建的）；
+        /// BlockLineHeight 让行高精确等于设定值（MaxHeight 只能放大不能缩小）。取整像素避免行位模糊。</summary>
+        private void ApplyLineSpacing()
+        {
+            var doc = EditorBox.Document;
+            doc.LineStackingStrategy = LineStackingStrategy.BlockLineHeight;
+            doc.LineHeight = Math.Round(EditorBox.FontSize * LineHeightFactor);
         }
 
         /// <summary>内层编辑框：宿主自设 AutomationId/Name/AcceptsTab（便签与对话框各用各的身份，回归按身份定位）。</summary>
@@ -76,14 +89,17 @@ namespace Taskly.Views
             {
                 using (var ms = new MemoryStream(Encoding.ASCII.GetBytes(rtf)))
                     new TextRange(doc.ContentStart, doc.ContentEnd).Load(ms, DataFormats.Rtf);
-                FlattenLists(doc);
-                StripEmbeddedForeground(doc);
             }
             else
             {
                 foreach (var line in (plainText ?? string.Empty).Split('\n'))
                     doc.Blocks.Add(new Paragraph(new Run(line)));
             }
+            // 两条路径共用后处理：压平列表、清嵌入字色、段落间距归零（RTF 可能带显式 \sa/\sb，会压过隐式样式的 Margin=0）
+            FlattenLists(doc);
+            StripEmbeddedForeground(doc);
+            foreach (var block in doc.Blocks.ToList())
+                block.Margin = new Thickness(0);
             UpdateFormatState();
             UpdateWatermark();
             _loading = false;

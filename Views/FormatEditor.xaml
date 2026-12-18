@@ -22,6 +22,8 @@
 
             <!-- 编辑区：RichTextBox 承载逐段格式；透明无边框，外框由宿主模式决定（便签无缝卡面 / 对话框输入框） -->
             <!-- Foreground 必须显式主题化：RichTextBox 默认样式锁系统黑字、阻断窗口 TextElement.Foreground 继承（深色=黑字黑底） -->
+            <!-- 行距 = 1.3 倍字高（文档级 LineHeight 由段落继承，code-behind 按 FontSize 设定）。
+                 段落默认 Margin 会让每行多出一倍行高（13px 字实测行距 33），隐式样式归零；回车新建的段落同样生效 -->
             <RichTextBox x:Name="EditorBox" Grid.Row="0" Margin="6,2,6,4" Padding="6,4"
                          AcceptsReturn="True"
                          VerticalScrollBarVisibility="Auto" Background="Transparent" BorderThickness="0"
@@ -29,7 +31,13 @@
                          CaretBrush="{DynamicResource PrimaryTextBrush}"
                          SelectionBrush="{DynamicResource AccentBrush}"
                          SpellCheck.IsEnabled="False"
-                         TextChanged="OnTextChanged" SelectionChanged="OnSelectionChanged"/>
+                         TextChanged="OnTextChanged" SelectionChanged="OnSelectionChanged">
+                <RichTextBox.Resources>
+                    <Style TargetType="{x:Type Paragraph}">
+                        <Setter Property="Margin" Value="0"/>
+                    </Style>
+                </RichTextBox.Resources>
+            </RichTextBox>
 
             <!-- 水印（可选）：仅空态显示，不挡点击；位置对齐编辑区文字原点（= 光标）。
                  左 17 = RichTextBox Margin 6 + Padding 6 + FlowDocument 隐式 PagePadding 左 5（RichTextBox 宿主时自动落 5,0,5,0，叠在 Padding 之外）；
