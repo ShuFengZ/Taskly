@@ -520,6 +520,22 @@ Check 'note-open-in-dark' ($null -ne $noteEl)
 Invoke-El (Find-In $main (Cond-Id 'ThemeLight'))
 Start-Sleep -Milliseconds 400
 
+# ---------- S12c stats view (4th view): open via ViewStats, summary carries a count, bar-mode toggle, back to list ----------
+'== S12c'
+$statsBtn = Find-In $main (Cond-Id 'ViewStats')
+Check 'stats-button-present' ($null -ne $statsBtn)
+if ($statsBtn) { Click-El $statsBtn; Start-Sleep -Milliseconds 600 }
+$statsTitle = Find-In $main (Cond-Id 'StatsTitle')
+$statsSummary = Find-In $main (Cond-Id 'StatsSummary')
+$summaryOk = ($null -ne $statsSummary) -and ($statsSummary.Current.Name -match '\d+')
+Check 'stats-view-open' (($null -ne $statsTitle) -and $summaryOk)
+Shot '13-stats-light' $main.Current.NativeWindowHandle
+$monthBtn = Find-In $main (Cond-Id 'StatsModeMonth')
+if ($monthBtn) { Click-El $monthBtn; Start-Sleep -Milliseconds 500 }
+Check 'stats-bar-mode-toggle' ($null -ne (Find-In $main (Cond-Id 'StatsBarScope')))
+$listBtn = Find-In $main (Cond-Id 'ViewList')
+if ($listBtn) { Click-El $listBtn; Start-Sleep -Milliseconds 500 }
+Check 'stats-back-to-list' ($null -eq (Find-In $main (Cond-Id 'StatsTitle')))
 # ---------- S12b caption close hides to tray; tray left-click restores (real user path) ----------
 Click-El (Find-In $main (Cond-Id 'CaptionClose'))
 Start-Sleep -Milliseconds 700

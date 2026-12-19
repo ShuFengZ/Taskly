@@ -17,6 +17,13 @@
     <SolidColorBrush x:Key="DangerBrush" po:Freeze="True" Color="#D93025"/>
     <!-- 分段控件（优先级）选中格：在 HoverBrush 轨道上浮起的浅色片 -->
     <SolidColorBrush x:Key="SegmentSelectedBrush" po:Freeze="True" Color="#FFFFFF"/>
+    <!-- 统计视图热力图色阶（强调蓝单色相，浅→深；有序校验：单调、相邻 ΔL≥0.06、最浅数据档对白底 ≥2:1）：
+         0=无完成（轨道灰） / 1 / 2 / 3 / ≥4 -->
+    <SolidColorBrush x:Key="Heat0Brush" po:Freeze="True" Color="#E6E8EC"/>
+    <SolidColorBrush x:Key="Heat1Brush" po:Freeze="True" Color="#8CB7F9"/>
+    <SolidColorBrush x:Key="Heat2Brush" po:Freeze="True" Color="#5790F2"/>
+    <SolidColorBrush x:Key="Heat3Brush" po:Freeze="True" Color="#2E6FE0"/>
+    <SolidColorBrush x:Key="Heat4Brush" po:Freeze="True" Color="#1550C2"/>
     <!-- 今日进度卡（Doper 同款薄荷绿系）：卡底 / 完成格与分数 / 未完成格 / 标签与剩余 -->
     <SolidColorBrush x:Key="TodayCardBackgroundBrush" po:Freeze="True" Color="#E9F4EC"/>
     <SolidColorBrush x:Key="TodayFillBrush" po:Freeze="True" Color="#35805E"/>

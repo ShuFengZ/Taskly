@@ -170,7 +170,7 @@ namespace Taskly
             _isDemo = directory != null;
             ThemeService.Apply(_data.Settings.Theme);
             MainWindow.DataContext = new MainViewModel(_data);
-            if (MainWindow is MainWindow mw) mw.RefeedCalendarHeight();
+            if (MainWindow is MainWindow mw) mw.RefeedViewMetrics();
             UpdateWindowTitle();
             _tray?.SetDemoMode(_isDemo);
             _reminder = new ReminderService(_data, _tray!);

@@ -245,6 +245,8 @@ namespace Taskly.ViewModels
 
         public CalendarViewModel Calendar { get; }
         public QuadrantViewModel Quadrant { get; }
+        /// <summary>统计视图（完成热力图 + 周/月柱状图）：按完成日期分桶，与 Tasks 同一批实例即时联动。</summary>
+        public StatsViewModel Stats { get; }
 
         /// <summary>当前选中的任务卡片（单击卡片 body）：高亮常驻、点另一张转移、点空白取消；不持久化。</summary>
         private TodoItemViewModel? _selectedCard;
@@ -259,7 +261,7 @@ namespace Taskly.ViewModels
             card?.RaiseIsSelectedCard();
         }
 
-        /// <summary>主视图：0=列表 1=日历 2=四象限。持久化；旧 IsCalendarView=true 迁移为 1。</summary>
+        /// <summary>主视图：0=列表 1=日历 2=四象限 3=统计。持久化；旧 IsCalendarView=true 迁移为 1。</summary>
         private int _viewMode;
         public int ViewMode
         {
@@ -269,7 +271,7 @@ namespace Taskly.ViewModels
                 if (SetProperty(ref _viewMode, value))
                 {
                     RaiseViewModeChanged();
-                    // 徽标范围随视图切换：日历=显示月 / 列表·四象限=全时段
+                    // 徽标范围随视图切换：日历=显示月 / 列表·四象限·统计=全时段
                     _data.Settings.ViewMode = value;
                     _data.SaveSettings();
                     RefreshView();
@@ -279,6 +281,7 @@ namespace Taskly.ViewModels
 
         public bool IsCalendarView => ViewMode == 1;
         public bool IsQuadrantView => ViewMode == 2;
+        public bool IsStatsView => ViewMode == 3;
 
         /// <summary>象限手动分割比例（settings 读写，拖拽结束即落盘）。</summary>
         internal double QuadrantRowRatio
@@ -297,6 +300,7 @@ namespace Taskly.ViewModels
             OnPropertyChanged(nameof(ViewMode));
             OnPropertyChanged(nameof(IsCalendarView));
             OnPropertyChanged(nameof(IsQuadrantView));
+            OnPropertyChanged(nameof(IsStatsView));
         }
 
         private bool _isDayPanelCollapsed;
@@ -403,7 +407,7 @@ namespace Taskly.ViewModels
             ManageCategoriesCommand = new RelayCommand(_ => ManageCategories());
             ExportMonthCommand = new RelayCommand(_ => ExportMonth());
             NewNoteCommand = new RelayCommand(_ => App.Current.Notes?.CreateNote());
-            SetViewCommand = new RelayCommand(p => SetView(p as string == "1" ? 1 : p as string == "2" ? 2 : 0));
+            SetViewCommand = new RelayCommand(p => SetView(p as string == "1" ? 1 : p as string == "2" ? 2 : p as string == "3" ? 3 : 0));
             ToggleDayPanelCommand = new RelayCommand(_ => IsDayPanelCollapsed = !IsDayPanelCollapsed);
             RestoreTaskCommand = new RelayCommand(p => RestoreTask(p as TodoItemViewModel));
             PurgeTaskCommand = new RelayCommand(p => PurgeTask(p as TodoItemViewModel));
@@ -452,8 +456,9 @@ namespace Taskly.ViewModels
             RebuildCategoryViews();
             Calendar = new CalendarViewModel(this);
             Quadrant = new QuadrantViewModel(this);
+            Stats = new StatsViewModel(this);
             // 旧 settings.json 只存 IsCalendarView：停在日历的迁移为 ViewMode=1
-            _viewMode = data.Settings.ViewMode == 0 && data.Settings.IsCalendarView ? 1 : Math.Max(0, Math.Min(2, data.Settings.ViewMode));
+            _viewMode = data.Settings.ViewMode == 0 && data.Settings.IsCalendarView ? 1 : Math.Max(0, Math.Min(3, data.Settings.ViewMode));
             _isDayPanelCollapsed = data.Settings.PanelCollapsed;
             _priorityFilter = data.Settings.PriorityFilter;
             var today = DateTime.Today;
@@ -763,9 +768,13 @@ namespace Taskly.ViewModels
             return MatchesWith(item, SelectedFilterIndex, SelectedCategory, CountScopeMonth, _todayScope);
         }
 
+        /// <summary>统计视图口径：只跟优先级/分类/搜索（状态取「全部」、月份与今天态不参与），统计有自己的时间范围。</summary>
+        internal bool MatchesStatsScope(TodoItemViewModel item)
+            => MatchesWith(item, 0, SelectedCategory, null, false);
+
         /// <summary>联动计数核心：状态/分类可替换为「该行」（切换预览），优先级/搜索取当前值，月份为统计范围。
         /// 与可见集同源，保证选中行徽标 = 可见数量。todayOnly=今天态：叠加今天口径、绕过月份。</summary>
-        private bool MatchesWith(TodoItemViewModel t, int statusIndex, CategoryViewModel? category, DateTime? month, bool todayOnly)
+        internal bool MatchesWith(TodoItemViewModel t, int statusIndex, CategoryViewModel? category, DateTime? month, bool todayOnly)
         {
             if (t.DeletedAt != null) return false;
             if (statusIndex == 1 && t.IsCompleted) return false;
@@ -826,6 +835,7 @@ namespace Taskly.ViewModels
                 TasksView.Refresh();
                 Calendar?.Refresh();
                 Quadrant?.Refresh();
+                Stats?.Refresh();
                 UpdateCategoryCounts();
                 RefreshTodayProgress();
                 OnPropertyChanged(nameof(AllCount));

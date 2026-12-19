@@ -601,8 +601,55 @@
                     </ListBox.ItemTemplate>
                 </ListBox>
 
-                <!-- 底部操作：浅灰底按钮 + 图标 -->
+                <!-- 底部操作：主题双态分段（Doper 式放侧栏底）+ 浅灰底图标按钮 -->
                 <StackPanel Grid.Row="6" Margin="0,10,0,0">
+                    <!-- 主题双态分段：太阳/月亮图标 + 当前项高亮（从顶栏移到侧栏底部，给第四视图腾位） -->
+                    <Border Background="{DynamicResource HoverBrush}" CornerRadius="7" Padding="2" Margin="0,0,0,6">
+                        <UniformGrid Columns="2">
+                            <Button Command="{Binding SetThemeCommand}" CommandParameter="0"
+                                    ToolTip="浅色主题" AutomationProperties.Name="浅色主题"
+                                    AutomationProperties.AutomationId="ThemeLight">
+                                <Button.Style>
+                                    <Style TargetType="Button" BasedOn="{StaticResource TopSegmentButtonStyle}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsDarkTheme}" Value="False">
+                                                <Setter Property="Background" Value="{DynamicResource SegmentSelectedBrush}"/>
+                                                <Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
+                                                <Setter Property="FontWeight" Value="SemiBold"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Button.Style>
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                    <Path Style="{StaticResource SidebarIconBaseStyle}" Width="14" Height="14" Margin="0,0,4,0"
+                                          Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                          Data="M 4.4,7 A 2.6,2.6 0 1 1 9.6,7 A 2.6,2.6 0 1 1 4.4,7 M 7,1.5 V 3 M 7,11 V 12.5 M 1.5,7 H 3 M 11,7 H 12.5 M 3.1,3.1 L 4.2,4.2 M 9.8,9.8 L 10.9,10.9 M 3.1,10.9 L 4.2,9.8 M 9.8,4.2 L 10.9,3.1"/>
+                                    <TextBlock Text="浅色" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
+                            <Button Command="{Binding SetThemeCommand}" CommandParameter="1"
+                                    ToolTip="深色主题" AutomationProperties.Name="深色主题"
+                                    AutomationProperties.AutomationId="ThemeDark">
+                                <Button.Style>
+                                    <Style TargetType="Button" BasedOn="{StaticResource TopSegmentButtonStyle}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsDarkTheme}" Value="True">
+                                                <Setter Property="Background" Value="{DynamicResource SegmentSelectedBrush}"/>
+                                                <Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
+                                                <Setter Property="FontWeight" Value="SemiBold"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Button.Style>
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                    <Path Style="{StaticResource SidebarIconBaseStyle}" Width="14" Height="14" Margin="0,0,4,0"
+                                          Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                          Data="M 11.5,8.6 A 4.8,4.8 0 1 1 5.4,2.5 A 3.8,3.8 0 0 0 11.5,8.6 Z"/>
+                                    <TextBlock Text="深色" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
+                        </UniformGrid>
+                    </Border>
                     <Button Style="{StaticResource SidebarActionButtonStyle}" Command="{Binding ExportMonthCommand}"
                             AutomationProperties.Name="导出月度完成"
                             ToolTip="选择月份导出该月归属的已完成任务为 Markdown，存到 文档\Taskly\">
@@ -633,13 +680,12 @@
                 <RowDefinition Height="*"/>
             </Grid.RowDefinitions>
 
-            <!-- 顶栏：快速添加 / 新建 / 搜索 / 视图切换 / 主题 -->
+            <!-- 顶栏：快速添加 / 新建 / 搜索 / 视图切换（主题切换在侧栏底部） -->
             <Grid Grid.Row="0" Margin="0,0,0,12">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="220"/>
-                    <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
                 <StackPanel Grid.Column="0" Margin="0,0,8,0">
@@ -669,9 +715,9 @@
                 <TextBox Grid.Column="2" Tag="搜索标题或备注" Margin="0,0,8,0"
                          AutomationProperties.AutomationId="SearchBox"
                          Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"/>
-                <!-- 视图三态分段：列表/日历/四象限 + 当前项高亮，一眼可见可切换（同侧栏优先级分段语言） -->
+                <!-- 视图四态分段：列表/日历/四象限/统计 + 当前项高亮，一眼可见可切换（同侧栏优先级分段语言） -->
                 <Border Grid.Column="3" Background="{DynamicResource HoverBrush}" CornerRadius="7" Padding="2" Margin="0,0,8,0">
-                    <UniformGrid Columns="3">
+                    <UniformGrid Columns="4">
                         <Button Command="{Binding SetViewCommand}" CommandParameter="0"
                                 ToolTip="列表视图" AutomationProperties.Name="列表视图"
                                 AutomationProperties.AutomationId="ViewList">
@@ -735,18 +781,13 @@
                                 <TextBlock Text="四象限" VerticalAlignment="Center"/>
                             </StackPanel>
                         </Button>
-                    </UniformGrid>
-                </Border>
-                <!-- 主题双态分段：太阳/月亮图标 + 当前项高亮 -->
-                <Border Grid.Column="4" Background="{DynamicResource HoverBrush}" CornerRadius="7" Padding="2">
-                    <UniformGrid Columns="2">
-                        <Button Command="{Binding SetThemeCommand}" CommandParameter="0"
-                                ToolTip="浅色主题" AutomationProperties.Name="浅色主题"
-                                AutomationProperties.AutomationId="ThemeLight">
+                        <Button Command="{Binding SetViewCommand}" CommandParameter="3"
+                                ToolTip="统计视图" AutomationProperties.Name="统计视图"
+                                AutomationProperties.AutomationId="ViewStats">
                             <Button.Style>
                                 <Style TargetType="Button" BasedOn="{StaticResource TopSegmentButtonStyle}">
                                     <Style.Triggers>
-                                        <DataTrigger Binding="{Binding IsDarkTheme}" Value="False">
+                                        <DataTrigger Binding="{Binding ViewMode}" Value="3">
                                             <Setter Property="Background" Value="{DynamicResource SegmentSelectedBrush}"/>
                                             <Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
                                             <Setter Property="FontWeight" Value="SemiBold"/>
@@ -757,29 +798,8 @@
                             <StackPanel Orientation="Horizontal">
                                 <Path Style="{StaticResource SidebarIconBaseStyle}" Width="14" Height="14" Margin="0,0,4,0"
                                       Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
-                                      Data="M 4.4,7 A 2.6,2.6 0 1 1 9.6,7 A 2.6,2.6 0 1 1 4.4,7 M 7,1.5 V 3 M 7,11 V 12.5 M 1.5,7 H 3 M 11,7 H 12.5 M 3.1,3.1 L 4.2,4.2 M 9.8,9.8 L 10.9,10.9 M 3.1,10.9 L 4.2,9.8 M 9.8,4.2 L 10.9,3.1"/>
-                                <TextBlock Text="浅色" VerticalAlignment="Center"/>
-                            </StackPanel>
-                        </Button>
-                        <Button Command="{Binding SetThemeCommand}" CommandParameter="1"
-                                ToolTip="深色主题" AutomationProperties.Name="深色主题"
-                                AutomationProperties.AutomationId="ThemeDark">
-                            <Button.Style>
-                                <Style TargetType="Button" BasedOn="{StaticResource TopSegmentButtonStyle}">
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding IsDarkTheme}" Value="True">
-                                            <Setter Property="Background" Value="{DynamicResource SegmentSelectedBrush}"/>
-                                            <Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
-                                            <Setter Property="FontWeight" Value="SemiBold"/>
-                                        </DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </Button.Style>
-                            <StackPanel Orientation="Horizontal">
-                                <Path Style="{StaticResource SidebarIconBaseStyle}" Width="14" Height="14" Margin="0,0,4,0"
-                                      Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
-                                      Data="M 11.5,8.6 A 4.8,4.8 0 1 1 5.4,2.5 A 3.8,3.8 0 0 0 11.5,8.6 Z"/>
-                                <TextBlock Text="深色" VerticalAlignment="Center"/>
+                                      Data="M 2,13.5 H 14 M 4,13.5 V 8 M 8,13.5 V 3.5 M 12,13.5 V 6.5"/>
+                                <TextBlock Text="统计" VerticalAlignment="Center"/>
                             </StackPanel>
                         </Button>
                     </UniformGrid>
@@ -836,6 +856,10 @@
                         <Style TargetType="StackPanel">
                             <Style.Triggers>
                                 <DataTrigger Binding="{Binding IsCalendarView}" Value="True">
+                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                </DataTrigger>
+                                <!-- 统计视图有自己的时间范围：月份导航与今日进度卡隐藏 -->
+                                <DataTrigger Binding="{Binding IsStatsView}" Value="True">
                                     <Setter Property="Visibility" Value="Collapsed"/>
                                 </DataTrigger>
                                 <DataTrigger Binding="{Binding SelectedFilterIndex}" Value="3">
@@ -1065,6 +1089,9 @@
                             <DataTrigger Binding="{Binding IsQuadrantView}" Value="True">
                                 <Setter Property="Visibility" Value="Collapsed"/>
                             </DataTrigger>
+                            <DataTrigger Binding="{Binding IsStatsView}" Value="True">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                            </DataTrigger>
                             <DataTrigger Binding="{Binding SelectedFilterIndex}" Value="3">
                                 <Setter Property="Visibility" Value="Collapsed"/>
                             </DataTrigger>
@@ -1184,6 +1211,12 @@
                                 <Setter Property="Visibility" Value="Visible"/>
                             </DataTrigger>
                             <DataTrigger Binding="{Binding IsCalendarView}" Value="True">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding IsQuadrantView}" Value="True">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding IsStatsView}" Value="True">
                                 <Setter Property="Visibility" Value="Collapsed"/>
                             </DataTrigger>
                         </Style.Triggers>
@@ -1989,6 +2022,336 @@
                            IsHitTestVisible="False"
                            Foreground="{DynamicResource SecondaryTextBrush}"
                            Visibility="{Binding Quadrant.IsEmptyTotal, Converter={StaticResource BoolToVis}}"/>
+            </Grid>
+
+            <!-- ============ 统计视图：完成热力图（近 26 周）+ 周/月完成柱状图；按完成日期，跟随优先级/分类/搜索 ============ -->
+            <Grid Grid.Row="2">
+                <Grid.Style>
+                    <Style TargetType="Grid">
+                        <!-- 默认 Collapsed 必须写在 Style Setter：本地值会压过 DataTrigger -->
+                        <Setter Property="Visibility" Value="Collapsed"/>
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsStatsView}" Value="True">
+                                <Setter Property="Visibility" Value="Visible"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Grid.Style>
+                <Border Background="{DynamicResource CardBackgroundBrush}" CornerRadius="8"
+                        BorderBrush="{DynamicResource DividerBrush}" BorderThickness="1" Padding="20,16">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*" MinHeight="220"/>
+                        </Grid.RowDefinitions>
+
+                        <!-- 标题 + 口径说明 -->
+                        <StackPanel Grid.Row="0" Orientation="Horizontal">
+                            <TextBlock Text="完成统计" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center"
+                                       Foreground="{DynamicResource PrimaryTextBrush}" AutomationProperties.AutomationId="StatsTitle"/>
+                            <TextBlock Text="{Binding Stats.SummaryText}" FontSize="11" Margin="10,0,0,0" VerticalAlignment="Center"
+                                       Foreground="{DynamicResource SecondaryTextBrush}" AutomationProperties.AutomationId="StatsSummary"/>
+                        </StackPanel>
+
+                        <!-- 热力图（左，格距随本列宽度自适应）+ 关键数字卡（右） -->
+                        <Grid Grid.Row="1" Margin="0,14,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <Grid x:Name="StatsHeatColumn" Grid.Column="0" SizeChanged="OnStatsHeatSizeChanged">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                </Grid.RowDefinitions>
+                                <!-- 月份标签行（Canvas 作面板，容器 Canvas.Left 按周列偏移定位；高度 = 一格） -->
+                                <ItemsControl Grid.Row="0" Grid.Column="1" ItemsSource="{Binding Stats.MonthLabels}" Margin="0,0,0,4"
+                                              Height="{Binding Stats.CellPitch}" HorizontalAlignment="Left">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <Canvas Width="{Binding Stats.HeatWidth}" Height="{Binding Stats.CellPitch}"/>
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemContainerStyle>
+                                        <Style TargetType="ContentPresenter">
+                                            <Setter Property="Canvas.Left" Value="{Binding Offset}"/>
+                                        </Style>
+                                    </ItemsControl.ItemContainerStyle>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <TextBlock Text="{Binding Label}" FontSize="10" VerticalAlignment="Top"
+                                                       Foreground="{DynamicResource SecondaryTextBrush}"/>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <!-- 星期标签列：7 行等高于格距 -->
+                                <ItemsControl Grid.Row="1" Grid.Column="0" ItemsSource="{Binding Stats.WeekdayLabels}" Margin="0,0,6,0">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <UniformGrid Rows="7" Columns="1"/>
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <TextBlock Text="{Binding}" FontSize="10" VerticalAlignment="Center"
+                                                       Height="{Binding DataContext.Stats.CellPitch, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                       Foreground="{DynamicResource SecondaryTextBrush}"/>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <!-- 格：宽高 = 格边长（格距 − 间隙），间距 1.5 定值；空=Heat0，1/2/3/≥4 逐级加深；
+                                     格子够大时格内显示完成数（1 档深字、2 档以上白字）；未来格隐藏；今天描边 -->
+                                <ItemsControl Grid.Row="1" Grid.Column="1" ItemsSource="{Binding Stats.Cells}" HorizontalAlignment="Left"
+                                              Width="{Binding Stats.HeatWidth}" AutomationProperties.AutomationId="StatsHeatmap">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <UniformGrid Columns="26" Rows="7"/>
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border Width="{Binding DataContext.Stats.CellSize, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                    Height="{Binding DataContext.Stats.CellSize, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                    Margin="1.5" CornerRadius="2" ToolTip="{Binding ToolTip}">
+                                                <Border.Style>
+                                                    <Style TargetType="Border">
+                                                        <Setter Property="Background" Value="{DynamicResource Heat0Brush}"/>
+                                                        <Setter Property="BorderThickness" Value="0"/>
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding Date}" Value="{x:Null}">
+                                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                                            </DataTrigger>
+                                                            <DataTrigger Binding="{Binding Level}" Value="1">
+                                                                <Setter Property="Background" Value="{DynamicResource Heat1Brush}"/>
+                                                            </DataTrigger>
+                                                            <DataTrigger Binding="{Binding Level}" Value="2">
+                                                                <Setter Property="Background" Value="{DynamicResource Heat2Brush}"/>
+                                                            </DataTrigger>
+                                                            <DataTrigger Binding="{Binding Level}" Value="3">
+                                                                <Setter Property="Background" Value="{DynamicResource Heat3Brush}"/>
+                                                            </DataTrigger>
+                                                            <DataTrigger Binding="{Binding Level}" Value="4">
+                                                                <Setter Property="Background" Value="{DynamicResource Heat4Brush}"/>
+                                                            </DataTrigger>
+                                                            <DataTrigger Binding="{Binding IsToday}" Value="True">
+                                                                <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+                                                                <Setter Property="BorderThickness" Value="1"/>
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </Border.Style>
+                                                <TextBlock Text="{Binding NumberText}" TextAlignment="Center" VerticalAlignment="Center"
+                                                           FontSize="{Binding DataContext.Stats.CellFont, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                           Visibility="{Binding DataContext.Stats.ShowCellNumbers, RelativeSource={RelativeSource AncestorType=ItemsControl}, Converter={StaticResource BoolToVis}}">
+                                                    <TextBlock.Style>
+                                                        <Style TargetType="TextBlock">
+                                                            <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}"/>
+                                                            <Setter Property="FontWeight" Value="SemiBold"/>
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding Level}" Value="1">
+                                                                    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}"/>
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </TextBlock.Style>
+                                                </TextBlock>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </Grid>
+                            <!-- 关键数字卡：近 26 周完成 / 本周完成 / 单日最多 -->
+                            <ItemsControl Grid.Column="1" ItemsSource="{Binding Stats.Tiles}" Margin="24,0,0,0" VerticalAlignment="Center"
+                                          AutomationProperties.AutomationId="StatsTiles">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <StackPanel Orientation="Vertical"/>
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Background="{DynamicResource HoverBrush}" CornerRadius="8" Padding="16,10" Margin="0,0,0,8" MinWidth="140">
+                                            <StackPanel>
+                                                <TextBlock Text="{Binding Value}" FontSize="22" FontWeight="SemiBold"
+                                                           Foreground="{DynamicResource AccentBrush}"/>
+                                                <TextBlock Text="{Binding Label}" FontSize="11" Margin="0,2,0,0"
+                                                           Foreground="{DynamicResource SecondaryTextBrush}"/>
+                                            </StackPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </Grid>
+
+                        <!-- 柱状图：整行；头部 = 范围说明 + 图例（左）+ 周｜月切换（右）；绘图区吃剩余高度，柱高按最大值归一、上沿圆角 -->
+                        <Grid Grid.Row="2" Margin="0,16,0,0">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+                            <Grid Grid.Row="0">
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding Stats.BarScopeText}" FontSize="11" VerticalAlignment="Center"
+                                               Foreground="{DynamicResource SecondaryTextBrush}" AutomationProperties.AutomationId="StatsBarScope"/>
+                                    <TextBlock Text="少" FontSize="10" VerticalAlignment="Center" Margin="14,0,4,0"
+                                               Foreground="{DynamicResource SecondaryTextBrush}"/>
+                                    <Border Width="11" Height="11" Margin="1.5" CornerRadius="2" Background="{DynamicResource Heat0Brush}"/>
+                                    <Border Width="11" Height="11" Margin="1.5" CornerRadius="2" Background="{DynamicResource Heat1Brush}"/>
+                                    <Border Width="11" Height="11" Margin="1.5" CornerRadius="2" Background="{DynamicResource Heat2Brush}"/>
+                                    <Border Width="11" Height="11" Margin="1.5" CornerRadius="2" Background="{DynamicResource Heat3Brush}"/>
+                                    <Border Width="11" Height="11" Margin="1.5" CornerRadius="2" Background="{DynamicResource Heat4Brush}"/>
+                                    <TextBlock Text="多" FontSize="10" VerticalAlignment="Center" Margin="4,0,0,0"
+                                               Foreground="{DynamicResource SecondaryTextBrush}"/>
+                                </StackPanel>
+                                <Border HorizontalAlignment="Right" Background="{DynamicResource HoverBrush}" CornerRadius="7" Padding="2">
+                                    <UniformGrid Columns="2">
+                                        <Button Command="{Binding Stats.SetBarModeCommand}" CommandParameter="week"
+                                                ToolTip="按周统计" AutomationProperties.Name="按周统计" AutomationProperties.AutomationId="StatsModeWeek">
+                                            <Button.Style>
+                                                <Style TargetType="Button" BasedOn="{StaticResource TopSegmentButtonStyle}">
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding Stats.IsWeekly}" Value="True">
+                                                            <Setter Property="Background" Value="{DynamicResource SegmentSelectedBrush}"/>
+                                                            <Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
+                                                            <Setter Property="FontWeight" Value="SemiBold"/>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Button.Style>
+                                            <TextBlock Text="周" VerticalAlignment="Center"/>
+                                        </Button>
+                                        <Button Command="{Binding Stats.SetBarModeCommand}" CommandParameter="month"
+                                                ToolTip="按月统计" AutomationProperties.Name="按月统计" AutomationProperties.AutomationId="StatsModeMonth">
+                                            <Button.Style>
+                                                <Style TargetType="Button" BasedOn="{StaticResource TopSegmentButtonStyle}">
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding Stats.IsMonthly}" Value="True">
+                                                            <Setter Property="Background" Value="{DynamicResource SegmentSelectedBrush}"/>
+                                                            <Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
+                                                            <Setter Property="FontWeight" Value="SemiBold"/>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Button.Style>
+                                            <TextBlock Text="月" VerticalAlignment="Center"/>
+                                        </Button>
+                                    </UniformGrid>
+                                </Border>
+                            </Grid>
+                            <!-- 绘图区：左纵轴刻度 + 横向网格线 + 柱；刻度步长取"好数"（1/2/5×10ⁿ），
+                                 网格线 Y 与刻度标签由 Stats.Ticks 同源给出，严格对齐 -->
+                            <Grid Grid.Row="1" Margin="0,8,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <ItemsControl Grid.Column="0" ItemsSource="{Binding Stats.Ticks}" Width="30" Margin="0,0,6,0">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <Canvas/>
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemContainerStyle>
+                                        <Style TargetType="ContentPresenter">
+                                            <Setter Property="Canvas.Top" Value="{Binding Top}"/>
+                                        </Style>
+                                    </ItemsControl.ItemContainerStyle>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <TextBlock Text="{Binding Label}" FontSize="10" Width="30" TextAlignment="Right"
+                                                       Foreground="{DynamicResource SecondaryTextBrush}"/>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <Border x:Name="StatsPlot" Grid.Column="1" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,0,0,1"
+                                        SizeChanged="OnStatsPlotSizeChanged">
+                                    <Grid>
+                                        <!-- 网格线（含顶线；底线由 Border 画）： recessive 细线，不接收点击 -->
+                                        <ItemsControl ItemsSource="{Binding Stats.Ticks}" IsHitTestVisible="False">
+                                            <ItemsControl.ItemsPanel>
+                                                <ItemsPanelTemplate>
+                                                    <Canvas/>
+                                                </ItemsPanelTemplate>
+                                            </ItemsControl.ItemsPanel>
+                                            <ItemsControl.ItemContainerStyle>
+                                                <Style TargetType="ContentPresenter">
+                                                    <Setter Property="Canvas.Top" Value="{Binding Y}"/>
+                                                </Style>
+                                            </ItemsControl.ItemContainerStyle>
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Border Height="1" Background="{DynamicResource DividerBrush}"
+                                                            Width="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=Canvas}}"/>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                        <ItemsControl ItemsSource="{Binding Stats.Bars}" AutomationProperties.AutomationId="StatsBars">
+                                            <ItemsControl.ItemsPanel>
+                                                <ItemsPanelTemplate>
+                                                    <UniformGrid Columns="12"/>
+                                                </ItemsPanelTemplate>
+                                            </ItemsControl.ItemsPanel>
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Grid ToolTip="{Binding ToolTip}">
+                                                        <Border VerticalAlignment="Bottom" Height="{Binding Height}" Width="22"
+                                                                CornerRadius="3,3,0,0" Background="{DynamicResource AccentBrush}"/>
+                                                    </Grid>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </Grid>
+                                </Border>
+                            </Grid>
+                            <ItemsControl Grid.Row="2" ItemsSource="{Binding Stats.Bars}" Margin="0,6,0,0">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <UniformGrid Columns="12"/>
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding Label}" FontSize="10" TextAlignment="Center">
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock">
+                                                    <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}"/>
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding IsCurrent}" Value="True">
+                                                            <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}"/>
+                                                            <Setter Property="FontWeight" Value="SemiBold"/>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </Grid>
+                    </Grid>
+                </Border>
+                <!-- 空态：没有完成记录 -->
+                <TextBlock Text="暂无完成记录 — 勾选任务后这里会出现你的完成热力图"
+                           HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False"
+                           FontSize="13" AutomationProperties.AutomationId="StatsEmpty">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                            <Setter Property="Visibility" Value="Collapsed"/>
+                            <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Stats.HasData}" Value="False">
+                                    <Setter Property="Visibility" Value="Visible"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
             </Grid>
         </Grid>
     </Grid>

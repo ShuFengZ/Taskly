@@ -1,7 +1,7 @@
 # Taskly 实机 UIA 自测指南（踩坑备忘）
 
 > 供 AI 助手/后续会话执行「自己跑一遍实机测试」时直接调用，避免重踩本会话踩过的坑。
-> 配套资产：`docs/uia-test/test.ps1` + `names.json`（43 项端到端回归，受 git 跟踪；运行时数据/截图在 gitignore 的 `obj/notetest/`）、`obj/shots/src`（数据重定向测试副本，本地按 §0 重建）。
+> 配套资产：`docs/uia-test/test.ps1` + `names.json`（47 项端到端回归，受 git 跟踪；运行时数据/截图在 gitignore 的 `obj/notetest/`）、`obj/shots/src`（数据重定向测试副本，本地按 §0 重建）。
 > 推送流程另见 `GIT_PUSH_GUIDE.md`；README 截图重拍的安全做法同源（不碰真实 AppData）。
 
 ---
@@ -87,7 +87,7 @@
 ## 5. 回归资产与运行方式
 
 ```bash
-# 43 项端到端（caption 三键/下拉/编辑/标题/格式五开关/置顶/几何/关开还原/转任务两路+RTF 携带/任务备注五开关与持久化/删除确认/托盘子菜单/演示切换/主题/关闭隐藏/退出Flush）
+# 47 项端到端（caption 三键/下拉/编辑/标题/格式五开关/置顶/几何/关开还原/转任务两路+RTF 携带/任务备注五开关与持久化/删除确认/托盘子菜单/演示切换/主题/关闭隐藏/退出Flush）
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File docs\uia-test\test.ps1
 # 期望尾行 FAILS=0；截图在 obj/notetest/out/，逐张 Read 目检
 # 今日进度卡 13 项专项（今天态进出显隐/分数与剩余逾期对 JSON/稳定分母/优先级联动/深色/真实目录零写）：
