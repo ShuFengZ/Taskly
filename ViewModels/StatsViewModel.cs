@@ -159,6 +159,8 @@ namespace Taskly.ViewModels
             _byDay = byDay;
             var today = DateTime.Today;
             BuildHeatmap(today);
+            // 格子集合整体替换，必须显式通知：漏了会让勾选/新增后热力图停在旧数据（数字卡与柱状图各自有通知，曾出现"卡片变了格子没变"）
+            OnPropertyChanged(nameof(Cells));
             var total = Cells.Where(c => c.Date.HasValue).Sum(c => c.Count);
             if (total != _completedInRange)
             {
@@ -220,24 +222,27 @@ namespace Taskly.ViewModels
             var thisWeek = WeekStart(today);
             var firstWeek = thisWeek.AddDays(-7 * (HeatWeeks - 1));
 
-            // 月份标签：每周一的月份与上一周不同即为某月第一周，标签落在该列；
-            // 与上一个标签的间隔要求：普通标签 ≥ 2 周，带年份的长标签 ≥ 3 周（26 周回溯到月末时首月只占 1 周，长标签会盖住相邻月）
+            // 月份标签：某月 1 号落在哪一周（周一是 1 号，或该周周日已进入下月），标签就打在哪一列——
+            // 按周一所在月打标签会把跨月那周（如 12/1 周二所在列）的标签推到下一列，与格子对不上；
+            // 与上一个标签的间隔要求：普通标签 ≥ 2 周，带年份的长标签 ≥ 3 周（防长标签盖住相邻月）
             var labelWeeks = new List<(int, string)>();
-            string? lastKey = null;
             var lastWeek = -4;
             var lastMinGap = 0;
             for (var week = 0; week < HeatWeeks; week++)
             {
                 var monday = firstWeek.AddDays(7 * week);
-                var key = monday.ToString("yyyy-MM", CultureInfo.InvariantCulture);
-                if (key == lastKey || (labelWeeks.Count > 0 && week - lastWeek < lastMinGap)) continue;
-                lastKey = key;
+                var sunday = monday.AddDays(6);
+                DateTime monthStart;
+                if (monday.Day == 1) monthStart = monday;
+                else if (sunday.Month != monday.Month) monthStart = sunday;
+                else continue;
+                if (labelWeeks.Count > 0 && week - lastWeek < lastMinGap) continue;
                 lastWeek = week;
-                var withYear = week == 0 || monday.Month == 1;
+                var withYear = labelWeeks.Count == 0 || monthStart.Month == 1;
                 lastMinGap = withYear ? 3 : 2;
                 var text = withYear
-                    ? monday.ToString("yyyy年M月", CultureInfo.InvariantCulture)
-                    : monday.ToString("M月", CultureInfo.InvariantCulture);
+                    ? monthStart.ToString("yyyy年M月", CultureInfo.InvariantCulture)
+                    : monthStart.ToString("M月", CultureInfo.InvariantCulture);
                 labelWeeks.Add((week, text));
             }
             _labelWeeks = labelWeeks;
