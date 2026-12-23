@@ -12,9 +12,10 @@
    - `RealDirectory => Environment.GetEnvironmentVariable("TASKLY_DATA_DIR") ?? %AppData%\Taskly`
    - `DemoDirectory => env 存在时 env + "-demo"`（**演示目录也要重定向**，否则演示切换会写真实 `TasklyDemo`）
    - 副本可另加 `TASKLY_SAVE_LOG` 保存/生命周期日志（SaveNotes 与 NoteService 各操作 append 一行：时间+目录+note id+首行），排查跨目录写穿时开。
-2. **生产代码改动后同步副本**：只拷改动的生产文件过去，**不要覆盖副本的 DataStore.cs**（补丁在里面）。改完副本要重新 build。
+2. **生产代码改动后同步副本**：只拷改动的生产文件过去，**不要覆盖副本的 DataStore.cs**（补丁在里面）。改完副本要重新 build。`App.xaml.cs` 的单实例逻辑无需补丁，直接同步生产版。
 3. 测试前 `tasklist | grep -i taskly`：用户真实实例可能在跑 → 托盘图标同名会歧义；测试进程一律按 `Process.Path -eq 副本exe` 识别与清理，**不杀用户进程**。
 4. 测试结束清理：只杀副本进程、收起托盘溢出区、删临时 ps1；用时间戳核对真实 `%AppData%\Taskly` 未被写入（用户自己手动试用留下的文件属正常，别误删）。
+5. **副本按 TASKLY_DATA_DIR 单实例**（互斥体名含数据目录）：同一目录已有副本进程时再次启动只会唤醒旧进程并立即退出，test.ps1 的启动断言随之失败。跑前按 `Process.Path -eq 副本exe` 杀净残留并 `Wait-Process` 等其退出（主窗隐藏到托盘后 `CloseMainWindow` 不会退出，必须 `Stop-Process -Force`）。不同 TASKLY_DATA_DIR 之间互不阻塞；副本与用户真实实例因数据目录不同也互不阻塞。
 
 ## 1. PowerShell / bash 层（本会话最耗时的坑）
 

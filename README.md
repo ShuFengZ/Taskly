@@ -74,6 +74,7 @@
 - 侧栏底部「浅色｜深色」双态分段切换（太阳/月亮图标 + 当前项高亮）并持久化（自顶栏移至侧栏底部，给第四视图腾位）；**自绘标题栏**（WindowChrome：自画最小化/最大化/关闭 + 便签入口）整条随主题换色
 - 点关闭 → 隐藏到系统托盘常驻（首次气泡引导）；双击恢复；右键「打开 / 打开数据文件夹 / 加载演示数据（演示态为 返回我的数据 + 重置演示数据）/ 退出」
 - 退出 / 注销时数据同步落盘
+- **单实例**：重复启动不再开第二个实例，而是唤醒已在运行的那个（托盘隐藏时也恢复到前台）后自行退出，消除两份内存任务列表互相覆盖（谁后保存谁赢）的问题；锁按真实数据目录命名，演示模式切换不受影响。开发调试注意：托盘里已有 Taskly 时，VS F5 起的实例同样只会唤醒它——先退出托盘实例，或用重定向数据目录的测试副本
 
 ### 月度导出
 - 侧栏「导出月度完成」→ 月份选择 dialog：‹› 翻月 + 上月/本月快捷 + 实时「该月归属已完成 N 项」预览，默认上月
@@ -222,7 +223,7 @@ Taskly/
 │                      HighlightText（搜索命中关键词高亮：TextBlock 附加属性拆 Inlines）
 ├── Themes/            Light.xaml / Dark.xaml（同名画刷键）/ Controls.xaml（隐式样式 + 侧栏、分段控件等具名样式）
 ├── MainWindow.xaml    自绘标题栏（便签入口+最小化/最大化/关闭）+ 列表/日历/四象限/统计四视图主界面（回收站为列表形态）
-├── App.xaml(.cs)      组合根与生命周期（托盘常驻、退出落盘）
+├── App.xaml(.cs)      组合根与生命周期（托盘常驻、退出落盘、单实例唤醒）
 ├── docs/screenshots/  README 配图（脱敏演示数据）
 └── app.ico            应用图标（16–256 多尺寸）
 ```
@@ -242,7 +243,7 @@ Taskly/
 - 「无」为 v1.1 新增的优先级档，存量任务档位不变；新建任务默认仍为「中」
 - 旧版 exe 读含 `recurrence` 字段的新 tasks.json 会因枚举不识别走损坏备份+空启动，**勿新旧版本混用同一数据目录**
 - 统计视图 v1 不做：连续天数、分类占比、点格子跳转当日、按分类堆叠、导出图片
-- v1 不做：拖拽改期、拖拽卡片换象限、周视图、农历/节假日、单实例防双开、开机自启、窗口位置记忆
+- v1 不做：拖拽改期、拖拽卡片换象限、周视图、农历/节假日、开机自启、窗口位置记忆
 - 便签 v1 不做：富文本字号/字色/图片、提醒、同步、拖拽排序、启动自动重开上次的窗；旧演示目录有任务无 notes.json 时不补种教学便签，「重置演示数据」可得
 - 旧版 exe 编辑保存便签/任务备注会丢 RTF 格式（其模型无 rtf/notesRtf 字段），且新版 exe 优先读 RTF——**带格式**的签/备注被旧版改过的纯文本会被旧 RTF 盖回；纯文本（无 RTF）新旧互操作干净
 
@@ -259,3 +260,4 @@ Taskly/
 - RichTextBox 里每个回车段落带默认外边距，13px 字实测行距 33（≈2.5 倍字高）；行距要收紧须三件齐上：隐式 `Paragraph` 样式 `Margin=0`（管住回车新建的段落）+ 文档级 `LineHeight`（段落会继承）+ `LineStackingStrategy=BlockLineHeight`（MaxHeight 只放大不缩小）。FormatEditor 即按 1.3 倍字高设定
 - TextBlock 一旦用 Inlines（如搜索高亮 HighlightText），点在文字上的 `OriginalSource` 是 Run（ContentElement，非 Visual）：`VisualTreeHelper.GetParent` 会抛 InvalidOperationException 闪退；向上找父级统一走 `MainWindow.AncestorsOf`（非 Visual 先经逻辑父级回到宿主 TextBlock）
 - 实机 UIA 自测的坑与可复用脚本见 `UIA_TEST_GUIDE.md`（`docs/uia-test/test.ps1` 47 项回归；托盘/MessageBox/Popup/RichTextBox 定位手法与 PS 编码坑）
+- 单实例互斥体/唤醒事件必须由字段持有到进程结束：局部变量会被 GC 回收，句柄一关命名对象即销毁，防双开静默失效；第二实例退出前须 `AllowSetForegroundWindow(-1)` 授权，否则已运行实例从后台线程 `Activate()` 只会让任务栏闪烁
